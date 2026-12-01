@@ -526,6 +526,10 @@ class WorkspaceStore
         if (in_array($input['action'], ['edit', 'remove', 'replace'])) {
             $this->require($index !== false, 'not_in_plan', 'That activity is no longer in this plan.');
         }
+        // Nothing new goes on a day that's over (QA, 1 Dec 2026: an old answer's 20 Nov listing was added).
+        if (in_array($input['action'], ['add', 'replace', 'appointment'], true)) {
+            $this->require($date >= now('Europe/Berlin')->format('Y-m-d'), 'past', 'That day is over.');
+        }
         switch ($input['action']) {
             case 'edit':
                 $name = $slots[$index]['name'];
@@ -566,6 +570,7 @@ class WorkspaceStore
                 array_splice($slots, $index, 1);
                 break;
             case 'appointment':
+                $this->require(CarbonImmutable::parse("{$date} {$input['end']}", 'Europe/Berlin')->isFuture(), 'past', 'That time has passed.');
                 $slots[] = $this->setTime(['id' => 'personal:'.Str::uuid(), 'type' => 'personal', 'name' => $input['name'], 'location' => $input['location'] ?? null, 'category' => 'appointment', 'swappable' => false, 'subtitle' => 'Personal plan', ...$this->placePoint($input['location'] ?? null, $input['lat'] ?? null, $input['lng'] ?? null)], $date, $input['start'], $input['end']);
                 $label = "Added {$input['name']}";
                 break;
@@ -591,6 +596,7 @@ class WorkspaceStore
                     $this->require($candidate->fixedStart->equalTo($startAt), 'fixed_time', "{$candidate->name} has a fixed time.");
                     $endAt = $candidate->fixedStart->addMinutes($candidate->typicalDurationMin);
                 }
+                $this->require($endAt->isFuture(), 'past', "{$candidate->name} is over.");
                 $this->require(app(PlanCatalogue::class)->available($candidate, Constraints::fromArray($plan['constraints']), $startAt, $endAt), 'outside_hours', $this->closedThen($candidate));
                 $slot = (new PlanSlot($candidate, $startAt, $endAt, 0))->toArray();
                 if ($input['action'] === 'replace') {
