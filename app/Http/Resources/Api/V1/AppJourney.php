@@ -67,7 +67,8 @@ final class AppJourney
             // stop dots and the full stop list on the trip.
             'stops_on_the_way' => self::stopsOnTheWay($leg),
             // Minutes late by the live reading (a started trip: the board's), and whether the run is cancelled.
-            'delay_min' => isset($leg['delay_min']) ? (int) $leg['delay_min'] : null,
+            // A zero from a board that isn't live is no reading at all, not "on time" (QA, 1 Dec 2026).
+            'delay_min' => isset($leg['delay_min']) && ! ((int) $leg['delay_min'] === 0 && ($leg['realtime'] ?? true) === false) ? (int) $leg['delay_min'] : null,
             'cancelled' => (bool) ($leg['cancelled'] ?? false),
             // The way it goes, for the map (MOTIS's encoded polyline, precision 7).
             'polyline' => $leg['polyline'] ?? null,

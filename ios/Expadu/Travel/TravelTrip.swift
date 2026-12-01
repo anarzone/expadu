@@ -329,9 +329,9 @@ struct TravelTrip: View {
             guard let leg = step.leg, trip.legs.indices.contains(leg) else { return step.sub }
             let ride = trip.legs[leg]
             let onBoard = planner.follower.here?.ride?.onBoard == true
-            // Not left yet: how it runs, and the way it goes.
+            // Not left yet: how it runs (only when the board says), and the way it goes.
             if !onBoard, now < ride.departAt.addingTimeInterval(late) {
-                return [lateWords(late), ride.headsign.map { "towards \($0)" }].compactMap { $0 }.joined(separator: " · ")
+                return [ride.delayMin == nil ? nil : lateWords(late), ride.headsign.map { "towards \($0)" }].compactMap { $0 }.joined(separator: " · ")
             }
             guard let left = Guide(trip: trip).rideLeft(leg: leg, at: now, late: late) else { return step.sub }
             if left.stops <= 1 { return "Get off at the next stop · \(ride.to)" }
@@ -341,9 +341,10 @@ struct TravelTrip: View {
             // Walking to a ride: that ride, as late as the board says.
             if let next, next.kind == .ride, let leg = next.leg, trip.legs.indices.contains(leg) {
                 let ride = trip.legs[leg]
-                let delay = TimeInterval(max(0, ride.delayMin ?? 0) * 60)
-                return ride.cancelled ? "\(ride.name) at \(ride.departTime) is cancelled"
-                    : "\(ride.name) at \(ride.departTime) · " + lateWords(delay)
+                if ride.cancelled { return "\(ride.name) at \(ride.departTime) is cancelled" }
+                // No live reading, no "On time" (QA, 1 Dec 2026: said while the board was not live).
+                guard let delayMin = ride.delayMin else { return "\(ride.name) at \(ride.departTime)" }
+                return "\(ride.name) at \(ride.departTime) · " + lateWords(TimeInterval(max(0, delayMin) * 60))
             }
             return step.sub
         case .getOff:
