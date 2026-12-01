@@ -158,7 +158,7 @@ private struct AnswerView: View {
                             Text("From what you told me: \(Text(message.told.joined(separator: " · ")).font(.geist(13.5, .semibold)).foregroundStyle(Palette.text))")
                                 .multilineTextAlignment(.leading)
                         }
-                        .font(.geist(13.5)).foregroundStyle(Palette.posterLead)
+                        .font(.geist(13.5)).foregroundStyle(Palette.textSoft)
                         .padding(.horizontal, 12).frame(minHeight: 40)
                         .background(Palette.quiet, in: .rect(cornerRadius: 14))
                     }

@@ -398,7 +398,7 @@ struct KnowsView: View {
         RoutinesSection().padding(.top, 26)
 
         Text("**Never kept or learned:** your health, religion or beliefs, sexuality, politics or union membership, or places that would reveal them. Nor exactly where you are: Composer only gets your nearest stop.")
-            .font(.geist(13.5)).foregroundStyle(Palette.posterLead).fixedSize(horizontal: false, vertical: true)
+            .font(.geist(13.5)).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16).padding(.vertical, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.quiet, in: .rect(cornerRadius: 16))
@@ -527,7 +527,7 @@ struct KnowsView: View {
                 .padding(.vertical, 6)
             }
             Text("It never uses your health, religion or beliefs, sexuality, politics or union membership, or exactly where you are. Today is put in order for you by Claude Haiku (Anthropic). Everything is kept for 90 days, and you can see all of it on this page. Turning it off erases it.")
-                .font(.geist(13.5)).foregroundStyle(Palette.posterLead).fixedSize(horizontal: false, vertical: true)
+                .font(.geist(13.5)).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 14).padding(.vertical, 12)
                 .background(Palette.quiet, in: .rect(cornerRadius: 14))
                 .padding(.top, 10)
