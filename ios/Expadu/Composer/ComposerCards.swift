@@ -201,7 +201,7 @@ private struct DeparturesCard: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(row.dest).font(.geist(15.5, .semibold)).foregroundStyle(row.cancelled ? Palette.textSoft : Palette.text)
                                 .strikethrough(row.cancelled)
-                            if let via = row.via { Text("via \(via)").font(.geist(12.5)).foregroundStyle(Palette.textSoft).lineLimit(1) }
+                            if let via = row.via, !via.isEmpty { Text("via \(via)").font(.geist(12.5)).foregroundStyle(Palette.textSoft).lineLimit(1) }
                         }
                         Spacer(minLength: 4)
                         VStack(alignment: .trailing, spacing: 1) {
@@ -227,7 +227,7 @@ private struct DeparturesCard: View {
     }
 
     private var basis: String {
-        if let live { return live.timeBasis == .realtime && !live.isStale ? "Live" : live.timeBasis == .scheduled ? "Timetable" : "Not live" }
+        if let live { return live.timeBasis == .realtime && !live.isStale ? "Live" : live.timeBasis == .scheduled ? "Timetable" : TravelModel.freshness(live) }
         return station.timeBasis == "realtime" ? "Live" : station.timeBasis == "scheduled" ? "Timetable" : ""
     }
 
@@ -412,7 +412,10 @@ private struct EventsCard: View {
                     }
                 }
                 .padding(.vertical, 8).padding(.horizontal, 2)
+                .scrollTargetLayout()
             }
+            .scrollTargetBehavior(.viewAligned)
+            .sideways()
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
             Text("These come from the City of Cologne’s listings. Adding one doesn’t book it.").font(.geist(12.5)).foregroundStyle(Palette.textSoft)

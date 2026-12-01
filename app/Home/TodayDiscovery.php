@@ -89,6 +89,9 @@ final class TodayDiscovery
     /** With fewer than this still to start today, tomorrow's join them at any hour. */
     private const FEW_AHEAD = 5;
 
+    /** With nothing left to start today, what's on for at least this much longer still counts as tonight's. */
+    private const STILL_ON_SECONDS = 3600;
+
     /** Past the listed ones, for those the person turned down and the one "Also in ‹area›" suggests. */
     private const SPARE_FOR_HIDDEN = 10;
 
@@ -478,7 +481,14 @@ final class TodayDiscovery
         // Starts still ahead lead; what's already running, the longest last, comes after them (the audit,
         // 3 Nov 2026: 77% of the phone's five at 14:30 had started, and a day-long festival led all day).
         [$ahead, $running] = $today->partition(fn (array $listing): bool => $listing['start'] >= $now->getTimestamp());
-        $running = $running->sortBy(fn (array $listing): int => ($listing['end'] ?? $listing['start']) - $listing['start'])->pluck('event');
+        $running = $running->sortBy(fn (array $listing): int => ($listing['end'] ?? $listing['start']) - $listing['start']);
+        // Nothing left to start today: what's on for another hour or more comes before tomorrow's (QA, 1 Dec
+        // 2026: at 20:11 Today said "Ideas for tomorrow" while six Christmas markets were on until 21:00-23:00).
+        [$tonight, $running] = $ahead->isEmpty()
+            ? $running->partition(fn (array $listing): bool => ($listing['end'] ?? 0) >= $now->getTimestamp() + self::STILL_ON_SECONDS)
+            : [collect(), $running];
+        $tonight = $tonight->pluck('event')->values();
+        $running = $running->pluck('event');
         $ahead = $this->nearFirst($ahead->pluck('event')->values(), $home);
 
         // Late, or with few left to start: tomorrow's too, said to be tomorrow's. One long-running listing
@@ -489,7 +499,7 @@ final class TodayDiscovery
 
         // One listing imported from two sources is one idea: the same title at the same start shows once.
         // All of them, in this order: Today takes its first ones, and the kinds someone leans to from the rest.
-        return $ahead->concat($tomorrow)->concat($running)
+        return $ahead->concat($tonight)->concat($tomorrow)->concat($running)
             ->unique(fn (array $event): string => mb_strtolower(trim((string) $event['title'])).'|'.$event['occurrence_start'])
             ->values();
     }

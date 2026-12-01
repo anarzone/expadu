@@ -9330,6 +9330,8 @@ public enum Operations {
                                     public var here: Swift.Bool
                                     /// - Remark: Generated from `#/paths/travel/line-route/GET/responses/200/content/json/route/WaysPayload/StopsPayload/changes`.
                                     public var changes: [Swift.String]
+                                    /// - Remark: Generated from `#/paths/travel/line-route/GET/responses/200/content/json/route/WaysPayload/StopsPayload/at`.
+                                    public var at: Swift.Int?
                                     /// Creates a new `StopsPayloadPayload`.
                                     ///
                                     /// - Parameters:
@@ -9338,18 +9340,21 @@ public enum Operations {
                                     ///   - board:
                                     ///   - here:
                                     ///   - changes:
+                                    ///   - at:
                                     public init(
                                         name: Swift.String,
                                         city: Swift.String? = nil,
                                         board: Swift.Bool,
                                         here: Swift.Bool,
-                                        changes: [Swift.String]
+                                        changes: [Swift.String],
+                                        at: Swift.Int? = nil
                                     ) {
                                         self.name = name
                                         self.city = city
                                         self.board = board
                                         self.here = here
                                         self.changes = changes
+                                        self.at = at
                                     }
                                     public enum CodingKeys: String, CodingKey {
                                         case name
@@ -9357,6 +9362,7 @@ public enum Operations {
                                         case board
                                         case here
                                         case changes
+                                        case at
                                     }
                                 }
                                 /// - Remark: Generated from `#/paths/travel/line-route/GET/responses/200/content/json/route/WaysPayload/stops`.
@@ -14668,17 +14674,85 @@ public enum Operations {
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/travel/trip/DELETE/responses/200/content/json`.
                     public struct JsonPayload: Codable, Hashable, Sendable {
-                        /// - Remark: Generated from `#/paths/travel/trip/DELETE/responses/200/content/json/ended`.
-                        public var ended: Swift.Bool
+                        /// - Remark: Generated from `#/paths/travel/trip/DELETE/responses/200/content/json/value1`.
+                        public struct Value1Payload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/travel/trip/DELETE/responses/200/content/json/value1/ended`.
+                            public var ended: Swift.Bool
+                            /// - Remark: Generated from `#/paths/travel/trip/DELETE/responses/200/content/json/value1/undo`.
+                            public var undo: Swift.String
+                            /// Creates a new `Value1Payload`.
+                            ///
+                            /// - Parameters:
+                            ///   - ended:
+                            ///   - undo:
+                            public init(
+                                ended: Swift.Bool,
+                                undo: Swift.String
+                            ) {
+                                self.ended = ended
+                                self.undo = undo
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case ended
+                                case undo
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/travel/trip/DELETE/responses/200/content/json/value1`.
+                        public var value1: Operations.AppTrip_end.Output.Ok.Body.JsonPayload.Value1Payload?
+                        /// - Remark: Generated from `#/paths/travel/trip/DELETE/responses/200/content/json/value2`.
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/travel/trip/DELETE/responses/200/content/json/value2/ended`.
+                            public var ended: Swift.Bool
+                            /// Creates a new `Value2Payload`.
+                            ///
+                            /// - Parameters:
+                            ///   - ended:
+                            public init(ended: Swift.Bool) {
+                                self.ended = ended
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case ended
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/travel/trip/DELETE/responses/200/content/json/value2`.
+                        public var value2: Operations.AppTrip_end.Output.Ok.Body.JsonPayload.Value2Payload?
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
-                        ///   - ended:
-                        public init(ended: Swift.Bool) {
-                            self.ended = ended
+                        ///   - value1:
+                        ///   - value2:
+                        public init(
+                            value1: Operations.AppTrip_end.Output.Ok.Body.JsonPayload.Value1Payload? = nil,
+                            value2: Operations.AppTrip_end.Output.Ok.Body.JsonPayload.Value2Payload? = nil
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
                         }
-                        public enum CodingKeys: String, CodingKey {
-                            case ended
+                        public init(from decoder: any Swift.Decoder) throws {
+                            var errors: [any Swift.Error] = []
+                            do {
+                                self.value1 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
+                            do {
+                                self.value2 = try .init(from: decoder)
+                            } catch {
+                                errors.append(error)
+                            }
+                            try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                [
+                                    self.value1,
+                                    self.value2
+                                ],
+                                type: Self.self,
+                                codingPath: decoder.codingPath,
+                                errors: errors
+                            )
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1?.encode(to: encoder)
+                            try self.value2?.encode(to: encoder)
                         }
                     }
                     /// - Remark: Generated from `#/paths/travel/trip/DELETE/responses/200/content/application\/json`.

@@ -103,7 +103,7 @@ final class Assistant
         How to work:
         - A greeting, or "what can you do?", "how can you help me?", "what is this?": answer from What you can do, without a lookup, in two or three sentences that name what matters most to someone new to Cologne, and end with one thing they could ask you now ("What's on tonight?").
         - Pick the lookups the message needs and make them all at once, in one go. Look again only when what you found doesn't fit; then answer.
-        - "Where am I?": where_am_i. "How do I get to X?", "take me to X", "how far is X?": plan_trip, with the start they name ("from Neumarkt") and the way they want to travel ("by tram", "without trains"). "When's the next tram?", "departures": departures. "Is my line running?": notices. "Plan my Saturday", "something in the Südstadt this evening", a stretch of time with things to do, or two things in an order ("food and a walk afterwards", "park first, then dinner"): plan_day. One kind of place for a meal or a drink ("brunch on Sunday", "dinner tonight", "a bar"): search_places, with open_at for the time. "What's up?", "hi", "good morning", "I'm bored", "anything fun?": search_events and search_places, with the weather. "A place to work", "somewhere with my laptop": search_places with to_work and kinds cafe, library and coworking; a kind they name ("coworking", "a café to work in") alone, with to_work. For children ("my kid", "for the kids"): search_places with for_children, and the activity they named. A follow-up ("I prefer coffee shops") keeps the area they asked about. "What do I need to bring?" or anything about their own papers: paperwork. A question about German paperwork rules: guidance, and say that Paperwork works out the steps from their own situation.
+        - "Where am I?": where_am_i. "How do I get to X?", "take me to X", "how far is X?": plan_trip, with the start they name ("from Neumarkt") and the way they want to travel ("by tram", "without trains"). "When's the next tram?", "departures": departures; "the next tram to Zollstock": departures with towards Zollstock and no stop (from where they are), never asking which stop. "Is my line running?": notices. "Plan my Saturday", "something in the Südstadt this evening", a stretch of time with things to do, or two things in an order ("food and a walk afterwards", "park first, then dinner"): plan_day. One kind of place for a meal or a drink ("brunch on Sunday", "dinner tonight", "a bar"): search_places, with open_at for the time. "What's up?", "hi", "good morning", "I'm bored", "anything fun?": search_events and search_places, with the weather. "A place to work", "somewhere with my laptop": search_places with to_work and kinds cafe, library and coworking; a kind they name ("coworking", "a café to work in") alone, with to_work. For children ("my kid", "for the kids"): search_places with for_children, and the activity they named. A follow-up ("I prefer coffee shops") keeps the area they asked about. "What do I need to bring?" or anything about their own papers: paperwork. A question about German paperwork rules: guidance, and say that Paperwork works out the steps from their own situation.
         - "When do we need to leave for it?", "when should we go?", "how long to get there?" about a place or listing just talked about or in their plans: plan_trip to it, and your first sentence says when to leave and when they get there; when it's in their plans later and they want to be reminded, plan_trip_for_later. my_trip only when they ask about their trip under way or their next appointment.
         - Follow the conversation: "how far is it?", "there" and "that one" mean what was last talked about. When they turn your suggestions down ("no", "nope", "something else", "not these"), look again with leave_out_earlier, their words in asking_for_others, and suggest something of another kind or in another area. Asking the same again, or narrowing ("I prefer coffee shops"), isn't turning down: search again without leave_out_earlier, in the same area. When asked again ("try again", "again") and the results are the same places as before, your first sentence says so and names the nearest with what's listed of it ("Same public pitches as before; the closest is the one in Merkenich, open-air, no fee listed."); then offer something else in one short clause at most. Mention step-free access only when they asked for it. When they adjust ("cheaper", "closer", "later", "indoors"), keep what still fits and change what they asked, saying how it differs. When they widen where to look ("generally in Cologne", "anywhere", "in the whole city"), search again with whole_city, the rest as before.
         - "Which is closer, X or Y?", "which is quicker to get to?": compare_places, then say which; never ask which branch. "Tram or S-Bahn, which is quicker?": plan_trip once for each way, with by, then say which, with both times. "Not more than a 10 minute walk", "those are too far": search_places with max_walk_minutes.
@@ -314,6 +314,14 @@ final class Assistant
         } catch (Throwable) {
             $weather = false;
         }
+        // Light or dark now, from today's sunset: at 18:55 in December it suggested a walk in the woods
+        // that "works now" (QA, 1 Dec 2026).
+        try {
+            $day = $this->weather->getDayForecast($now->toDateString());
+            $this->daylight = self::daylight($now, $day['sunrise'] ?? null, $day['sunset'] ?? null);
+        } catch (Throwable) {
+            $this->daylight = '';
+        }
         $started = hrtime(true);
         // A sentence may also name the home Veedel, the page and what this conversation showed before.
         if (($history['suggested']['lines'] ?? []) !== []) {
@@ -350,6 +358,24 @@ final class Assistant
      *
      * @return array{answer: array<string, mixed>, rounds: int}|null
      */
+    /** " It's dark: the sun set at 16:28." (or light until when), for the model's Now line; '' when unknown. */
+    private string $daylight = '';
+
+    public static function daylight(CarbonImmutable $now, ?string $sunrise, ?string $sunset): string
+    {
+        if ($sunset === null || $sunrise === null) {
+            return '';
+        }
+        $rise = CarbonImmutable::parse($sunrise)->setTimezone('Europe/Berlin');
+        $set = CarbonImmutable::parse($sunset)->setTimezone('Europe/Berlin');
+
+        return match (true) {
+            $now->lt($rise) => " It's dark until sunrise at {$rise->format('H:i')}: outdoors (parks, woods, lakes, walks) suits only once it's light.",
+            $now->gte($set) => " It's dark: the sun set at {$set->format('H:i')}. Outdoors (parks, woods, lakes, walks) is for tomorrow in daylight; now suggest lit or indoor places.",
+            default => " Light until sunset at {$set->format('H:i')}.",
+        };
+    }
+
     private function converse(Closure $call, AssistantTools $tools, string $text, Profile $profile, CarbonImmutable $now, int $started, array $history, bool $weather, ?string $page, string $known): ?array
     {
         // The conversation so far, then the message; earlier messages are untrusted words like it.
@@ -363,7 +389,7 @@ final class Assistant
         // What Composer knows about them (with the opt-in): what they asked it to remember, their taste, their situation.
         $about = $tools->knownAbout();
         $aboutThem = $about === '' ? '' : "What you know about them:\n{$about}\n\n";
-        $messages = [['role' => 'user', 'content' => $aboutThem.$earlier.$planned."Now: {$now->format('l j F Y, H:i')} ({$now->toDateString()}), Cologne.".($page !== null ? " They opened Composer on the {$page} page." : '')."\n"
+        $messages = [['role' => 'user', 'content' => $aboutThem.$earlier.$planned."Now: {$now->format('l j F Y, H:i')} ({$now->toDateString()}), Cologne.".$this->daylight.($page !== null ? " They opened Composer on the {$page} page." : '')."\n"
             .'Home Veedel: '.($profile->veedel ?? 'unknown').".\n\nMessage: \"{$text}\""
             .($again ? "\n(They sent this same message before in this conversation: asking again isn't turning down what you showed. Answer it again.)" : '')]];
         // What the model was given to start from: the day and time, the conversation, the plans.
@@ -537,7 +563,9 @@ final class Assistant
 
         // What it shows, in its order: listings and places as the app draws them, each kind
         // where it first comes; a card it cites in a kept sentence too; its own cards always.
-        $shown = collect([...(is_array($answer['show'] ?? null) ? $answer['show'] : []), ...$mentioned, ...array_keys($tools->cards)])
+        // What the kept sentences name leads, in the order they name it: a listing named in the answer was
+        // cut when the chosen ones filled the row first, and the first card was one it didn't name (QA, 1 Dec 2026).
+        $shown = collect([...$mentioned, ...(is_array($answer['show'] ?? null) ? $answer['show'] : []), ...array_keys($tools->cards)])
             ->filter(fn (mixed $id): bool => is_string($id) && (isset($tools->events[$id]) || isset($tools->places[$id]) || isset($tools->cards[$id])))
             ->filter(fn (string $id, int $i): bool => $i < count(is_array($answer['show'] ?? null) ? $answer['show'] : []) + count($mentioned)
                 || preg_match(self::ALWAYS_SHOWN, $id) === 1)
@@ -769,6 +797,8 @@ final class Assistant
                 'hours' => match (true) {
                     $open === true => $c->closesAt !== null ? 'Open until '.$c->closesAt->setTimezone('Europe/Berlin')->format('H:i') : 'Open now',
                     $open === false => $tools->placesAt === null ? 'Closed now' : 'Closed',
+                    // Woods, parks, lakes and viewpoints have no doors: "Hours not listed" read as a gap (QA, 1 Dec 2026).
+                    in_array($c->category, ['park', 'nature', 'lake', 'viewpoint', 'forest', 'wood'], true) => 'Open space',
                     default => 'Hours not listed',
                 },
                 'hours_on' => $tools->placesAt?->setTimezone('Europe/Berlin')->format('l j F'),

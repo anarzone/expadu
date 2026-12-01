@@ -523,8 +523,17 @@ class WorkspaceStore
         }
         $slots = $plan['slots'];
         $index = isset($input['id']) ? collect($slots)->search(fn ($slot) => $slot['id'] === $input['id']) : false;
+        // An event by the id it was added with ("event:1514:1796151600") is the same slot as its one-off id ("event:1514"):
+        // Today's tick takes it back out by the id it put in.
+        if ($index === false && isset($input['id']) && preg_match('/^(event:\d+):\d+$/D', $input['id'], $m) === 1) {
+            $index = collect($slots)->search(fn ($slot) => $slot['id'] === $m[1]);
+        }
         if (in_array($input['action'], ['edit', 'remove', 'replace'])) {
             $this->require($index !== false, 'not_in_plan', 'That activity is no longer in this plan.');
+        }
+        // Nothing new goes on a day that's over (QA, 1 Dec 2026: an old answer's 20 Nov listing was added).
+        if (in_array($input['action'], ['add', 'replace', 'appointment'], true)) {
+            $this->require($date >= now('Europe/Berlin')->format('Y-m-d'), 'past', 'That day is over.');
         }
         switch ($input['action']) {
             case 'edit':
@@ -566,6 +575,10 @@ class WorkspaceStore
                 array_splice($slots, $index, 1);
                 break;
             case 'appointment':
+                // Not over yet: it starts later, or it's on now (its end after its start, later today).
+                $from = CarbonImmutable::parse("{$date} {$input['start']}", 'Europe/Berlin');
+                $until = CarbonImmutable::parse("{$date} {$input['end']}", 'Europe/Berlin');
+                $this->require($from->isFuture() || ($until > $from && $until->isFuture()), 'past', 'That time has passed.');
                 $slots[] = $this->setTime(['id' => 'personal:'.Str::uuid(), 'type' => 'personal', 'name' => $input['name'], 'location' => $input['location'] ?? null, 'category' => 'appointment', 'swappable' => false, 'subtitle' => 'Personal plan', ...$this->placePoint($input['location'] ?? null, $input['lat'] ?? null, $input['lng'] ?? null)], $date, $input['start'], $input['end']);
                 $label = "Added {$input['name']}";
                 break;
@@ -590,6 +603,13 @@ class WorkspaceStore
                 if ($candidate->fixedStart !== null) {
                     $this->require($candidate->fixedStart->equalTo($startAt), 'fixed_time', "{$candidate->name} has a fixed time.");
                     $endAt = $candidate->fixedStart->addMinutes($candidate->typicalDurationMin);
+                }
+                // An event is over once its listed end has gone; with no end listed it stays (as Today shows it).
+                // Anything else can't be put at a time that has passed.
+                if ($candidate->type === 'event') {
+                    $this->require(! $candidate->endListed || $endAt->isFuture(), 'past', "{$candidate->name} is over.");
+                } else {
+                    $this->require($endAt->isFuture(), 'past', 'That time has passed.');
                 }
                 $this->require(app(PlanCatalogue::class)->available($candidate, Constraints::fromArray($plan['constraints']), $startAt, $endAt), 'outside_hours', $this->closedThen($candidate));
                 $slot = (new PlanSlot($candidate, $startAt, $endAt, 0))->toArray();
@@ -882,7 +902,11 @@ class WorkspaceStore
                 }
             }
         }
-        throw new WorkspaceRefusal('no_free_time', "There’s no free time for {$candidate->name} that day. Move something or choose another day.");
+        // An empty day has room; what's missing is time left, or hours it's open (QA, 1 Dec 2026: "no free
+        // time" at 20:10 on an empty day).
+        throw new WorkspaceRefusal('no_free_time', $slots === []
+            ? ($day->isSameDay($now) ? "Not enough of today is left for {$candidate->name}. Try another day." : "{$candidate->name} doesn’t fit that day. Try another day.")
+            : "There’s no free time for {$candidate->name} that day. Move something or choose another day.");
     }
 
     private function setTime(array $slot, string $date, string $start, string $end): array

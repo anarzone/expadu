@@ -181,6 +181,11 @@ final class DayBriefs
                 ['type' => 'event_reminder', 'link' => WhatsOn::url(['date' => $day->toDateString()])]);
         }
         $stops = collect($this->workspace->plan($user, $day->toDateString())['slots'] ?? [])->sortBy('start_at')->values();
+        // Today, only what's still to come: "Your plan: 2 stops from 16:00" at 22:00, over a day showing one
+        // plan left (QA, 1 Dec 2026).
+        if ($today) {
+            $stops = $stops->filter(fn (array $slot): bool => ! isset($slot['end_at']) || CarbonImmutable::parse($slot['end_at'])->isFuture())->values();
+        }
         if ($stops->isNotEmpty()) {
             $first = $stops->first();
             $count = $stops->count();

@@ -46,6 +46,35 @@ extension AnyTransition {
     }
 }
 
+/// The places on Composer's paper that move sideways under a finger (a week, a row of cards), as they
+/// sit on the screen: a drag that starts on one is theirs, not the drawer's (QA, 1 Dec 2026: My Plans
+/// opened the drawer instead of going back a week). The screen's left edge still opens the drawer.
+@MainActor final class SidewaysZones {
+    fileprivate var frames: [UUID: CGRect] = [:]
+
+    func contains(_ point: CGPoint) -> Bool { frames.values.contains { $0.contains(point) } }
+}
+
+extension EnvironmentValues {
+    @Entry var sidewaysZones: SidewaysZones? = nil
+}
+
+extension View {
+    /// Marks this as moving sideways under a finger: the drawer leaves a drag that starts here alone.
+    func sideways() -> some View { modifier(SidewaysZone()) }
+}
+
+private struct SidewaysZone: ViewModifier {
+    @Environment(\.sidewaysZones) private var zones
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { zones?.frames[id] = $0 }
+            .onDisappear { zones?.frames[id] = nil }
+    }
+}
+
 /// Composer, as the canvas draws it: the street wall, "What's on your mind?" and an advertising
 /// column of today's posters to spin and tap; the box at the bottom to ask, discover or plan. Once
 /// asked, the answers come on a sheet of paper over the wall. The drawer (drag from the left or
@@ -79,6 +108,7 @@ struct ComposerScreen: View {
     @State private var pageTop: CGFloat = 62
     @State private var pageBottom: CGFloat = 840
     @State private var screenHeight: CGFloat = 874
+    @State private var zones = SidewaysZones()
 
     private static let drawerWidth: CGFloat = 322
     private var progress: CGFloat { dragging ?? (drawer ? 1 : 0) }
@@ -86,10 +116,14 @@ struct ComposerScreen: View {
     /// A height the canvas measures from the screen's top edge, from the safe area's.
     private func top(_ y: CGFloat) -> CGFloat { y - safeTop }
 
+    /// How far the keyboard has pushed the whole screen up; the drawer and Search put it back, as the
+    /// wall does, so their heads stay under the clock (QA, 1 Dec 2026: Search went blank while typing).
+    private var lift: CGFloat { keyboard > 0 ? safeTop - pageTop : 0 }
+
     var body: some View {
         let p = progress, c = max(0, min(1, p))
         ZStack(alignment: .topLeading) {
-            ComposerDrawer(open: $drawer, settings: $settings, searching: $searching, progress: c, top: top(58))
+            ComposerDrawer(open: $drawer, settings: $settings, searching: $searching, progress: c, top: top(58) + lift)
                 .environment(model)
             page
                 .contentShape(.rect)
@@ -106,10 +140,13 @@ struct ComposerScreen: View {
                 .offset(x: p * Self.drawerWidth)
         }
         .animation(reduceMotion ? nil : drawer ? ComposerMotion.drawerOpen : ComposerMotion.drawerClose, value: drawer)
+        .environment(\.sidewaysZones, zones)
         .simultaneousGesture(drawerDrag)
         .overlay {
             if searching {
-                ComposerSearch(top: top(58),
+                ComposerSearch(top: top(58) + lift,
+                               // Its field on the keyboard's edge, as the box is.
+                               bottom: keyboard > 0 ? max(8, pageBottom - (screenHeight - keyboard - 8)) : 8,
                                close: { searching = false },
                                opened: { searching = false; drawer = false },
                                ask: { words in
@@ -172,12 +209,13 @@ struct ComposerScreen: View {
     /// The drawer follows the finger, then a spring carries it home. From the left edge on the wall,
     /// from anywhere on the paper; a drag to the left closes it.
     private var drawerDrag: some Gesture {
-        DragGesture(minimumDistance: 9)
+        DragGesture(minimumDistance: 9, coordinateSpace: .global)
             .onChanged { drag in
                 if dragFrom == nil {
                     let dx = drag.translation.width, dy = drag.translation.height
                     let sideways = abs(dx) >= abs(dy) * 1.3
-                    let opens = !drawer && dx > 0 && (drag.startLocation.x < 24 || model.talking || model.collection != nil)
+                    let onPaper = (model.talking || model.collection != nil) && !zones.contains(drag.startLocation)
+                    let opens = !drawer && dx > 0 && (drag.startLocation.x < 24 || onPaper)
                     let closes = drawer && dx < 0
                     guard sideways, opens || closes else { dragFrom = -1; return }
                     dragFrom = drawer ? 1 : 0
@@ -206,7 +244,7 @@ struct ComposerScreen: View {
     private var page: some View {
         ZStack(alignment: .top) {
             // Held still on the screen while the keyboard moves the page.
-            wall.offset(y: keyboard > 0 ? safeTop - pageTop : 0)
+            wall.offset(y: lift)
             greeting
                 .opacity(onWall && !typing ? 1 : 0)
                 .offset(y: onWall && !typing ? 0 : -14)
@@ -532,13 +570,20 @@ struct ComposerScreen: View {
                                            head: first.title, sub: first.place ?? "", cta: "See what’s on", question: "What’s on \(when)?"))
             }
         }
+        // After dark the outdoors poster offers somewhere warm instead: at 18:55 in December it sent them
+        // to the woods (QA, 1 Dec 2026). The hour's own sky says night.
+        let dark = today.page?.weather?.hours.first?.icon?.contains("night") ?? false
+        let outdoors = dark
+            ? ComposerPoster(label: "Outdoors", colour: Color(hex: 0x008540), ink: .white, mark: .pin,
+                             tape: "Tonight", head: "Somewhere warm to sit", sub: "Cosy places near you", cta: "Show me", question: "Somewhere warm and cosy to sit tonight")
+            : ComposerPoster(label: "Outdoors", colour: Color(hex: 0x008540), ink: .white, mark: .pin,
+                             tape: "Close by", head: "A little time outdoors", sub: "Parks and walks near you", cta: "Show me", question: "A little time outdoors")
         let own: [ComposerPoster] = [
             ComposerPoster(label: "Plan", colour: Color(hex: 0xFFCC33), ink: Color(hex: 0x211D15), mark: .spark,
                            tape: "One day at a time", head: "Plan my Saturday", sub: "Tell Composer what you feel like", cta: "Plan it", question: "Plan my Saturday"),
             ComposerPoster(label: "Nearby", colour: Color(hex: 0x00768B), ink: .white, mark: .pin,
                            tape: "Open late", head: "Somewhere quiet to work", sub: "Cafés near you", cta: "Find me a place", question: "Somewhere quiet to work"),
-            ComposerPoster(label: "Outdoors", colour: Color(hex: 0x008540), ink: .white, mark: .pin,
-                           tape: "Close by", head: "A little time outdoors", sub: "Parks and walks near you", cta: "Show me", question: "A little time outdoors"),
+            outdoors,
             ComposerPoster(label: "Events", colour: Color(hex: 0x4A2BD0), ink: .white, mark: .calendar,
                            tape: "In Cologne", head: "What’s on this weekend", sub: "Events near you", cta: "See what’s on", question: "What’s on this weekend"),
             ComposerPoster(label: "Step-free", colour: Color(hex: 0x0074AD), ink: .white, mark: .pin,

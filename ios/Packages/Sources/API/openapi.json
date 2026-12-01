@@ -3385,6 +3385,12 @@
                                                                             "items": {
                                                                                 "type": "string"
                                                                             }
+                                                                        },
+                                                                        "at": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -3392,7 +3398,8 @@
                                                                         "city",
                                                                         "board",
                                                                         "here",
-                                                                        "changes"
+                                                                        "changes",
+                                                                        "at"
                                                                     ]
                                                                 }
                                                             }
@@ -5284,14 +5291,33 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "ended": {
-                                            "type": "boolean"
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "ended": {
+                                                    "type": "boolean"
+                                                },
+                                                "undo": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "ended",
+                                                "undo"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "ended": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "ended"
+                                            ]
                                         }
-                                    },
-                                    "required": [
-                                        "ended"
                                     ]
                                 }
                             }
@@ -14317,6 +14343,12 @@
                             "status": {
                                 "type": "string"
                             },
+                            "reason": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
                             "leave_time": {
                                 "type": [
                                     "string",
@@ -14659,6 +14691,9 @@
                                     "string",
                                     "null"
                                 ]
+                            },
+                            "for_plan": {
+                                "type": "boolean"
                             },
                             "legs": {
                                 "type": "array",
@@ -15215,6 +15250,12 @@
                             "next"
                         ]
                     },
+                    "paperwork_question": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ]
+                    },
                     "continuation": {
                         "type": [
                             "object",
@@ -15419,6 +15460,7 @@
                     "free",
                     "paperwork",
                     "paperwork_status",
+                    "paperwork_question",
                     "continuation",
                     "saved",
                     "coming_up"

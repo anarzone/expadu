@@ -329,14 +329,13 @@ public struct AppAPI: Sendable {
     }
 
     /// I'm there: the trip ends.
-    public func endTrip() async throws(APIFailure) {
-        let output = try await calling { try await client.todayTrip_end() }
-        switch output {
-        case .ok: return
-        case .unauthorized: throw .signedOut
-        case let .undocumented(status, _): throw failure(status)
-        default: throw .unreachable
-        }
+    /// Ends the trip at once; what comes back puts it back (Undo), nil when none was running.
+    @discardableResult
+    public func endTrip() async throws(APIFailure) -> String? {
+        let reply = try await composer("DELETE", "today/trip")
+        if reply.status == 401 { throw .signedOut }
+        guard (200..<300).contains(reply.status) else { throw failure(reply.status) }
+        return (try? JSONSerialization.jsonObject(with: reply.data) as? [String: Any])?["undo"] as? String
     }
 
     /// Use this: the plan keeps that way. Returns what Undo sends.
@@ -965,14 +964,6 @@ public struct AppAPI: Sendable {
         do { return try TravelJSONAccess.decode(Wrap.self, reply.data).route } catch { throw .unreachable }
     }
 
-    /// One stop's runs on a line.
-    public func lineStop(_ line: String, stop: String) async throws(APIFailure) -> LineStop? {
-        let reply = try await composer("GET", "travel/line-stop?" + Self.query([("stop", stop), ("line", line)]))
-        guard reply.status == 200 else { throw .unreachable }
-        struct Wrap: Decodable { let stop: LineStop? }
-        do { return try TravelJSONAccess.decode(Wrap.self, reply.data).stop } catch { throw .unreachable }
-    }
-
     /// Travel's map: the lines through the station and their next stops.
     public func linesMap(stop: String, latitude: Double?, longitude: Double?) async throws(APIFailure) -> LinesMap? {
         var pairs = [("stop", stop)]
@@ -1441,6 +1432,7 @@ public struct AppAPI: Sendable {
             )
             page.revision = today.revision
             page.leave?.planId = today.leave?.planId
+            page.leave?.reason = today.leave?.reason
             page.leave?.ways = today.leave?.ways.enumerated().map { index, way in
                 var mapped = TodayPage.Way(id: index, leaveTime: way.leaveTime, arriveTime: way.arriveTime, spareMinutes: way.spareMin, status: way.status, mode: way.mode,
                                            lines: way.lines.map { .init(line: $0.line, color: $0.color) }, departs: way.departs, from: way.from,
@@ -1465,11 +1457,12 @@ public struct AppAPI: Sendable {
                                               turns: leg.turns.map { TodayPage.Turn(direction: $0.direction, street: $0.street, metres: $0.metres, polyline: $0.polyline, levelChange: $0.levelChange) },
                                               stopsOnTheWay: leg.stopsOnTheWay.map { TodayPage.Trip.Leg.Stop(name: $0.name, time: $0.time, latitude: $0.lat, longitude: $0.lng) },
                                               delayMin: leg.delayMin, cancelled: leg.cancelled)
-                })
+                }, forPlan: trip.forPlan ?? false)
             }
             page.welcome = today.welcome
             page.personalised = today.personalised
             page.paperworkStatus = today.paperworkStatus.rawValue
+            page.paperworkQuestion = today.paperworkQuestion ?? false
             page.rankPaused = today.rankPaused.map {
                 TodayPage.RankPause(notice: $0.notice, changes: $0.changes, modelChanged: $0.modelChanged, noticeVersion: $0.noticeVersion, providerVersion: $0.providerVersion)
             }

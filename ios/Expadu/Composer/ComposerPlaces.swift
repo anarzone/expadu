@@ -36,7 +36,11 @@ struct ComposerPlacesCard: View {
                 }
                 .padding(.vertical, 2)
                 .animation(reduceMotion ? nil : Motion.ios(0.35), value: Array(left.keys))
+                .scrollTargetLayout()
             }
+            // Rests on a card, never half-way between two (QA, 1 Dec 2026).
+            .scrollTargetBehavior(.viewAligned)
+            .sideways()
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
             Text("Maps © OpenStreetMap contributors, OpenFreeMap.").font(.geist(12.5)).foregroundStyle(Palette.textSoft)
@@ -208,6 +212,8 @@ struct PlaceSheet: View {
     @State private var thanks = false
     @State private var finding = false
     @State private var problem: String?
+    /// The sheet's own height: as tall as what's in it, never half of it empty (QA, 1 Dec 2026).
+    @State private var height: CGFloat = 560
 
     var body: some View {
         ScrollView {
@@ -281,10 +287,11 @@ struct PlaceSheet: View {
             }
             .padding(16)
             .animation(Motion.ios(0.3), value: thanks)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
         .scrollIndicators(.hidden)
         .background(Palette.canvas)
-        .presentationDetents([.large])
+        .presentationDetents([.height(height + 12), .large])
         .task {
             isSaved = saved
             if let standing = try? await session.api.placeStanding(place.id) { isSaved = standing.saved; been = standing.been }

@@ -54,6 +54,13 @@ struct ComposerPaper: View {
         .scrollPosition($position)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
+        // The words fade out where the box floats over them, never read through it (QA, 1 Dec 2026).
+        .mask {
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 120)
+            }
+        }
         .background(Palette.canvas, in: UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .continuous))
         .shadow(color: Color(hex: 0x19140C, opacity: 0.3), radius: 20, y: -10)
         .ignoresSafeArea(edges: .bottom)
@@ -158,7 +165,7 @@ private struct AnswerView: View {
                             Text("From what you told me: \(Text(message.told.joined(separator: " · ")).font(.geist(13.5, .semibold)).foregroundStyle(Palette.text))")
                                 .multilineTextAlignment(.leading)
                         }
-                        .font(.geist(13.5)).foregroundStyle(Palette.posterLead)
+                        .font(.geist(13.5)).foregroundStyle(Palette.textSoft)
                         .padding(.horizontal, 12).frame(minHeight: 40)
                         .background(Palette.quiet, in: .rect(cornerRadius: 14))
                     }
@@ -204,6 +211,7 @@ private struct FlowChips: View {
             }
             .padding(.vertical, 2)
         }
+        .sideways()
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
     }

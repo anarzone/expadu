@@ -104,6 +104,11 @@ struct EventDetail: View {
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 250 } action: { _, on in
             withAnimation(Motion.ios(0.3)) { bar = on }
         }
+        // Pulled well down from the top: back to the list it came from, never the whole sheet away
+        // (QA, 1 Dec 2026: one drag closed the details and What's on together).
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < -110 } action: { _, pulled in
+            if pulled { back() }
+        }
         .background(Palette.canvas.ignoresSafeArea())
         .overlay(alignment: .top) { nav }
         .overlay(alignment: .bottom) { foot }
@@ -238,10 +243,13 @@ struct EventDetail: View {
         if day.isToday, idea.timed, let start = idea.startsAt, let page {
             let end = idea.endsAt ?? start.addingTimeInterval(3600)
             let plans = page.plans.filter { !$0.completed && $0.start != nil }
+            // Only what's still to come counts: an event on now doesn't clash with a plan that's over
+            // (QA, 1 Dec 2026: "Clashes with Drinks with Sam 16:00–17:00" at 20:20).
+            let from = max(start, .now)
             let clash = plans.first { plan in
-                guard let from = Self.today(plan.start) else { return false }
-                let to = Self.today(plan.end) ?? from.addingTimeInterval(3600)
-                return from < end && to > start
+                guard let begins = Self.today(plan.start) else { return false }
+                let to = Self.today(plan.end) ?? begins.addingTimeInterval(3600)
+                return begins < end && to > from
             }
             // A plan starting soon after it ends leaves little time to get there.
             let next = plans.first { plan in
@@ -366,7 +374,7 @@ struct EventDetail: View {
     /// The action floats (the tab bar's way): a glass pill set in from the edges, the price and
     /// when on its left, Add to my day filling the rest. The page scrolls under it, no strip, no line.
     private var foot: some View {
-        let added = today.isAdded(idea.candidate)
+        let added = today.inPlan(idea.candidate, title: idea.title, date: day.date)
         return VStack(alignment: .leading, spacing: 10) {
             if let refusal {
                 Label(refusal, systemImage: "exclamationmark.circle.fill")

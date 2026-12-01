@@ -84,7 +84,7 @@ struct TodayView: View {
                             case .day: YourDay(page: page)
                             case .ideas: if !model.shownIdeas.isEmpty { Ideas(page: page, sheet: $sheet) }
                             case .city: CologneToday(page: page, sheet: $sheet)
-                            case .paperwork: PaperworkCard(paperwork: page.paperwork, status: page.paperworkStatus)
+                            case .paperwork: PaperworkCard(paperwork: page.paperwork, status: page.paperworkStatus, question: page.paperworkQuestion)
                             case .pickUp: if let continuation = page.continuation { PickUp(continuation: continuation) }
                             case .saved: if let saved = page.saved { SavedForLater(saved: saved, date: page.date, plans: page.plans) }
                             case .comingUp: if !page.tomorrow.isEmpty || !page.later.isEmpty { ComingUp(page: page) }
@@ -233,7 +233,7 @@ struct NoteBar: View {
             if note.problem {
                 Image(systemName: "exclamationmark.circle.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color(hex: 0xFF9E80))
             }
-            Text(note.text).font(.geist(15)).foregroundStyle(.white).lineLimit(2)
+            Text(note.text).font(.geist(15)).foregroundStyle(.white).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if note.undo != nil {
                 Button("Undo") { Task { await model.undo(session.api) } }
@@ -355,8 +355,10 @@ struct Chips: View {
                 let shown = model.shownIdeas
                 // From the first start among them: "6 events · from 17:00" says what the list holds.
                 let first = shown.filter(\.timed).compactMap(\.startsAt).filter { $0 > page.now }.min()
+                // Tomorrow's say so: "from 10:00" read as this morning's (QA, 1 Dec 2026).
+                let tomorrow = first.map { !Calendar.current.isDate($0, inSameDayAs: page.now) } ?? false
                 chip(symbol: "calendar", tint: Color(hex: 0x6B4FD0), title: shown.count == 1 ? "1 event" : "\(shown.count) events",
-                     note: first.map { "from \(TodayPage.clock($0))" } ?? page.ideasWhen,
+                     note: first.map { (tomorrow ? "tomorrow " : "from ") + TodayPage.clock($0) } ?? page.ideasWhen,
                      order: page.weather == nil ? 0 : 1, spins: false) { sheet = .whatsOn() }
             }
         }
@@ -374,7 +376,7 @@ struct Chips: View {
                     .background(tint.opacity(0.15), in: .rect(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.posterGrotesque(16)).foregroundStyle(Palette.text)
-                    Text(note).font(.geist(12, .medium)).foregroundStyle(Palette.textSoft).lineLimit(1)
+                    Text(note).font(.geist(12, .medium)).foregroundStyle(Palette.textSoft).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
             }

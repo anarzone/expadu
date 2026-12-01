@@ -283,6 +283,15 @@ struct Stop: View {
                 // The same Leave row as the Travel board; Leave at opens over the page.
                 LeaveRow(leave: leave) { planner.leaveOpen = true }.padding(.horizontal, -12).padding(.top, 4)
                     .transition(.opacity)
+            } else if page.trip == nil, let leave = page.leave, forThis, let cantGo = leave.cantGo {
+                // No way in time: said, never a card that quietly isn't there (QA, 1 Dec 2026).
+                Label { Text(cantGo).font(.geist(14, .medium)) } icon: { Image(systemName: "exclamationmark.triangle").font(.system(size: 13)) }
+                    .foregroundStyle(Palette.conflictText)
+                    .padding(.horizontal, 12).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.noticeBackground, in: .rect(cornerRadius: 14))
+                    .padding(.top, 8)
+                    .transition(.opacity)
             }
         }
         .foregroundStyle(Palette.text)
@@ -752,6 +761,12 @@ struct AddPlanSheet: View {
     @State private var place = ""
     @State private var at = Calendar.current.date(bySettingHour: 16, minute: 0, second: 0, of: .now) ?? .now
     @State private var picking = false
+    /// Places as they type Where?, Travel's own (QA, 1 Dec 2026: the field offered nothing).
+    @State private var places: [TripSuggestion] = []
+    /// Whether the plan is for today (Add a plan can be for another day too).
+    private var forToday: Bool { date == AddPlanSheet.day.string(from: .now) }
+    /// A new plan for today can't start before now (QA, 1 Dec 2026: 16:00 was accepted at 20:12).
+    private var passed: Bool { editing == nil && forToday && at <= .now }
     @State private var saving = false
     @FocusState private var focus: Field?
 
@@ -778,15 +793,44 @@ struct AddPlanSheet: View {
             field("Where? Optional") {
                 TextField("A place or address", text: $place).focused($focus, equals: .place).submitLabel(.done)
             }
+            if focus == .place, !places.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(places.prefix(4)) { hit in
+                        Button {
+                            place = hit.name
+                            places = []
+                            focus = nil
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "mappin").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.textSoft).frame(width: 20)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(hit.name).font(.geist(15, .medium)).foregroundStyle(Palette.text).lineLimit(1)
+                                    if let area = hit.area { Text(area).font(.geist(12.5)).foregroundStyle(Palette.textSoft).lineLimit(1) }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 12).frame(minHeight: 46).contentShape(.rect)
+                        }
+                        .buttonStyle(PressStyle())
+                    }
+                }
+                .background(Palette.surface, in: .rect(cornerRadius: 14))
+                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.border) }
+                .transition(.opacity)
+            }
             Button { focus = nil; withAnimation(Motion.ios(0.35)) { picking.toggle() } } label: {
                 field("At") { Text(TodayPage.clock(at)).monospacedDigit().frame(maxWidth: .infinity, alignment: .leading) }
             }
             .buttonStyle(.plain)
             if picking {
-                DatePicker("At", selection: $at, displayedComponents: .hourAndMinute)
+                DatePicker("At", selection: $at, in: pickable, displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel).labelsHidden()
                     .frame(maxWidth: .infinity)
                     .transition(.opacity.combined(with: .offset(y: -6)))
+            }
+            if passed {
+                Text("That time has passed. Pick a later one.").font(.geist(13.5)).foregroundStyle(Palette.conflictText)
+                    .transition(.opacity)
             }
             Button(action: save) {
                 Group {
@@ -804,7 +848,14 @@ struct AddPlanSheet: View {
         }
         .padding(20)
         .background(Palette.canvas)
-        .presentationDetents(picking ? [.large] : [.height(430)])
+        .task(id: place) {
+            let words = place.trimmingCharacters(in: .whitespaces)
+            guard focus == .place, words.count >= 2 else { places = []; return }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, let hits = try? await session.api.tripSuggestions(words, role: "destination") else { return }
+            withAnimation(.snappy) { places = hits.filter { $0.name != words } }
+        }
+        .presentationDetents(picking || !places.isEmpty ? [.large] : [.height(430)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Palette.canvas)
         .onAppear {
@@ -813,12 +864,41 @@ struct AddPlanSheet: View {
                 place = editing.place ?? ""
                 if let start = editing.start, let time = Self.time(start) { at = time }
             } else {
+                if forToday { at = Self.nextHalfHour() }
                 focus = .what
             }
         }
     }
 
-    private var ready: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var ready: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !passed }
+
+    /// The wheel's times: from now on for a new plan today, else the whole day.
+    private var pickable: ClosedRange<Date> {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: .now)
+        let end = calendar.date(bySettingHour: 23, minute: 59, second: 0, of: .now) ?? .now
+        return (editing == nil && forToday ? min(.now, end) : start)...end
+    }
+
+    /// The next half hour from now: Add a plan at 20:12 starts at 20:30. Never past 23:30.
+    static func nextHalfHour(after now: Date = .now) -> Date {
+        let calendar = Calendar.current
+        var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: now)
+        let late = (parts.minute ?? 0) >= 30
+        parts.minute = late ? 0 : 30
+        let half = calendar.date(from: parts) ?? now
+        let next = late ? calendar.date(byAdding: .hour, value: 1, to: half) ?? half : half
+        let latest = calendar.date(bySettingHour: 23, minute: 30, second: 0, of: now) ?? now
+        return calendar.isDate(next, inSameDayAs: now) ? min(next, latest) : latest
+    }
+
+    private static let day: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "Europe/Berlin")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
 
     /// The canvas's .fld2: a small label over the value, on the card with its hairline.
     private func field(_ label: String, @ViewBuilder value: () -> some View) -> some View {
@@ -835,7 +915,9 @@ struct AddPlanSheet: View {
     private func save() {
         saving = true
         let start = TodayPage.clock(at)
-        let end = TodayPage.clock(at.addingTimeInterval(TimeInterval((editing.flatMap(Self.length) ?? 60) * 60)))
+        // A plan stays within its day: one at 23:30 ends at 23:59, not 00:30 (which the day refuses).
+        let lastMinute = Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: at) ?? at
+        let end = TodayPage.clock(min(at.addingTimeInterval(TimeInterval((editing.flatMap(Self.length) ?? 60) * 60)), lastMinute))
         Task {
             let done: Bool
             if let editing {
@@ -871,8 +953,17 @@ struct AddButton: View {
     @Environment(TodayModel.self) private var model
 
     var body: some View {
-        let added = model.added.contains(candidate)
-        Button { Task { await model.change(session.api, action: "add", date: date, candidate: candidate, symbol: "calendar.badge.plus") } } label: {
+        let added = model.inPlan(candidate, title: title, date: date)
+        // Tapped again, it comes out of the plan, with Undo (QA, 1 Dec 2026: the tick did nothing).
+        Button {
+            Task {
+                if added {
+                    await model.change(session.api, action: "remove", id: candidate, date: date, symbol: "minus.circle")
+                } else {
+                    await model.change(session.api, action: "add", date: date, candidate: candidate, symbol: "calendar.badge.plus")
+                }
+            }
+        } label: {
             Image(systemName: added ? "checkmark" : "plus")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(added ? Motion.green : Palette.action)
@@ -880,8 +971,8 @@ struct AddButton: View {
         }
         .buttonStyle(IconTileStyle(fill: Palette.surface, tint: Motion.green.opacity(added ? 0.14 : 0), size: 38))
         .animation(.easeInOut(duration: 0.35), value: added)
-        .disabled(added || candidate.isEmpty)
-        .accessibilityLabel(added ? "\(title) is in your plan" : "Add \(title) to your plan")
+        .disabled(candidate.isEmpty)
+        .accessibilityLabel(added ? "Take \(title) out of your plan" : "Add \(title) to your plan")
         .sensoryFeedback(.success, trigger: added)
     }
 }

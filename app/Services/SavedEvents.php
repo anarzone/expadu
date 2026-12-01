@@ -88,7 +88,7 @@ class SavedEvents
         $occurrence = Event::occurringBetween($start->startOfDay(), $start->endOfDay(), [$eventId])
             ->first(fn ($item) => $item['starts_at']->equalTo($start));
         if (! $occurrence || self::over($start, $occurrence['ends_at'] ?? null)) {
-            throw ValidationException::withMessages(['occurrence_start' => 'This event occurrence is no longer available to save.']);
+            throw ValidationException::withMessages(['occurrence_start' => 'This event is over, so it can’t be saved.']);
         }
 
         EventBookmark::query()->updateOrCreate($identity, ['title' => $occurrence['event']->title_en ?: $occurrence['event']->title]);

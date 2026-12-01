@@ -321,8 +321,11 @@ final class AssistantTools
 
         return [
             ['name' => 'where_am_i', 'description' => 'Where the person is: their nearest KVB stop and Veedel, from their browser\'s location or the start they chose, and how that\'s known.', 'input_schema' => $none],
-            ['name' => 'departures', 'description' => 'Live departures at a KVB stop, by line and direction. Without a stop: at the stop nearest the person.',
-                'input_schema' => ['type' => 'object', 'properties' => ['stop' => ['type' => 'string', 'description' => 'a KVB stop name, optional']]]],
+            ['name' => 'departures', 'description' => 'Live departures at a KVB stop, by line and direction. Without a stop: at the stop nearest the person. "The next tram to Zollstock" is from the nearest stop, towards Zollstock: towards, never stop.',
+                'input_schema' => ['type' => 'object', 'properties' => [
+                    'stop' => ['type' => 'string', 'description' => 'the KVB stop to leave from, only when they named one ("from Neumarkt"); optional'],
+                    'towards' => ['type' => 'string', 'description' => 'where they want to go ("to Zollstock"): only the lines and directions that go there; optional'],
+                ]]],
             ['name' => 'plan_trip', 'description' => 'The way to a place by bus, tram and train, from where the person is or from the start they name, with Expadu\'s place finder. When a name fits several places, it says so and you ask which (show the choice). Also answers "how far is it?". To keep the way to a plan on their day, with a reminder when to leave ("plan the way there and remind me"), use plan_trip_for_later instead.',
                 'input_schema' => ['type' => 'object', 'properties' => [
                     'to' => ['type' => 'string', 'description' => 'the place as they named it, e.g. Cafe Nova, Hauptbahnhof, Rheinpark; for a listing, the place it\'s at (Santa\'s Christmas Market at MediaPark Köln: MediaPark Köln)'],
@@ -613,9 +616,18 @@ final class AssistantTools
         }
         $id = 'b'.(++$this->count);
         $basis = ['realtime' => 'live times', 'scheduled' => 'timetable times, not live', 'stale' => 'times from a few minutes ago'][$board['time_basis']] ?? 'times unavailable';
+        // Towards where they're going: the directions whose end or way names it (QA, 1 Dec 2026: "next tram to
+        // Zollstock" was asked back "which one?", the destination taken for the stop).
+        $towards = mb_strtolower(trim((string) ($input['towards'] ?? '')));
+        $goes = fn (array $dir): bool => $towards === '' || collect([$dir['dest'] ?? '', ...($dir['via'] ?? [])])
+            ->contains(fn (string $name): bool => str_contains(mb_strtolower($name), $towards) || str_contains($towards, mb_strtolower($name)));
+        $anyGoes = collect($board['lines'])->flatMap(fn (array $line) => $line['dirs'])->contains($goes);
         $rows = [];
         foreach ($board['lines'] as $line) {
             foreach ($line['dirs'] as $dir) {
+                if ($anyGoes && ! $goes($dir)) {
+                    continue;
+                }
                 $times = collect([$dir['next'] ?? null, ...($dir['later'] ?? [])])->filter()->take(3)
                     ->map(fn (array $d): string => $d['time'].(($d['cancelled'] ?? false) ? ' cancelled' : (($d['delay'] ?? 0) > 0 ? " ({$d['delay']} min delay)" : '')))->implode(', ');
                 if ($times !== '') {
@@ -628,7 +640,9 @@ final class AssistantTools
         $card['lines'] = array_map(fn (array $line): array => $line + ['color' => KvbLineColors::for((string) $line['line'], $line['mode'] ?? null)], $card['lines'] ?? []);
         $this->cards[$id] = ['type' => 'departures', 'board' => $card];
 
-        return $this->line($id, "Departures at {$name} ({$basis}):\n".implode("\n", array_slice($rows, 0, 12)));
+        $note = $towards !== '' && ! $anyGoes ? "\nNo line from {$name} names {$input['towards']} on its way; for the way there, use plan_trip." : '';
+
+        return $this->line($id, "Departures at {$name} ({$basis}):\n".implode("\n", array_slice($rows, 0, 12)).$note);
     }
 
     /** The way to a place (TripAnswers), or which of several places of that name. */

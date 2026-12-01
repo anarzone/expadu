@@ -46,7 +46,8 @@ class NearbyStopService
                 continue;
             }
 
-            $walkMin = max(1, (int) round($dist / 80)); // ~80m/min walking speed
+            // 4.5 km/h, rounded up, as Travel's board says it: Composer said 3 min where the board said 4 (QA, 1 Dec 2026).
+            $walkMin = max(1, (int) ceil($dist / 75));
 
             $seenNames[$key] = [
                 'id' => $stop['id'],
@@ -92,7 +93,7 @@ class NearbyStopService
                 'lat' => $stop['lat'],
                 'lng' => $stop['lng'],
                 'distance_m' => (int) round($dist),
-                'walk_min' => max(1, (int) round($dist / 80)),
+                'walk_min' => max(1, (int) ceil($dist / 75)),
             ];
         }
 

@@ -24,7 +24,6 @@ struct TravelTrip: View {
     @State private var fitTick = 0
     /// On the map: the steps in the lower left, over the map (the map moves up to keep you in sight).
     @State private var stepsOpen = true
-    @State private var asking = false
     /// Each step swiped to, for its tick.
     @State private var swiped = 0
     /// The step held: pulled down (the whole screen follows, to minimise) or dragged sideways (the step
@@ -126,16 +125,6 @@ struct TravelTrip: View {
             try? await Task.sleep(for: .seconds(6))
             withAnimation(.smooth) { looking = nil }
         }
-        .alert("End this trip?", isPresented: $asking) {
-            Button("Keep", role: .cancel) {}
-            Button("End trip", role: .destructive) {
-                Task {
-                    await today.endTrip(session.api, arrived: false)
-                    planner.stopFollowing()
-                    dismiss()
-                }
-            }
-        } message: { Text("Live directions stop, but the trip stays on your day.") }
         .onAppear {
             planner.follow(trip)
             if let view = planner.tripOpens { mapOn = view == .map; planner.tripOpens = nil }
@@ -195,7 +184,10 @@ struct TravelTrip: View {
             Spacer(minLength: 0)
             // A new route when the plan went wrong: a missed tram, or starting from somewhere else.
             Menu {
-                if let ride = trip.legs.first(where: \.rides) {
+                // Only once the ride to catch is due: 17 min before it, "missed" re-planned onto the same
+                // tram (QA, 1 Dec 2026). Its own minutes late count.
+                if let ride = trip.legs.first(where: { $0.rides && $0.arriveAt > .now }),
+                   ride.departAt.addingTimeInterval(TimeInterval(max(0, ride.delayMin ?? 0) * 60 - 60)) <= .now {
                     Button { planner.newRoutes = true } label: { Label(ride.mode == "bus" ? "I missed the bus" : "I missed the tram", systemImage: "clock") }
                 }
                 Button { somewhereElse() } label: { Label("I’m somewhere else", systemImage: "location") }
@@ -218,7 +210,14 @@ struct TravelTrip: View {
             }
             .accessibilityLabel("Trip options")
             // Ending the trip is always in sight; it asks first, so a stray tap can't end it.
-            Button { asking = true } label: {
+            // Ends at once; Today says so with Undo (no "End this trip?" first, QA 1 Dec 2026).
+            Button {
+                Task {
+                    await today.endTrip(session.api, arrived: false)
+                    planner.stopFollowing()
+                    dismiss()
+                }
+            } label: {
                 Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).frame(width: 42, height: 42).contentShape(.circle)
             }
             .buttonStyle(PressStyle())
@@ -287,11 +286,7 @@ struct TravelTrip: View {
                     .padding(10).background(Palette.surface, in: .rect(cornerRadius: 16)).foregroundStyle(Palette.text)
                     .transition(.opacity)
             }
-            // Trip sync: the tram they're really on, followed (Undo), or which one, asked in place.
-            if index == current(now), let note = today.cardNote {
-                CardSay(note: note).padding(10).background(Palette.surface, in: .rect(cornerRadius: 16))
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
+            // Trip sync: which tram they're on, asked in place.
             if index == current(now), let choice = today.rideChoice {
                 RideChooser(choice: choice).transition(.opacity.combined(with: .move(edge: .top)))
             }
@@ -300,6 +295,16 @@ struct TravelTrip: View {
                 TripTrouble(text: trouble) { planner.newRoutes = true }
                     .padding(12).background(Palette.surface, in: .rect(cornerRadius: 16)).foregroundStyle(Palette.text)
                     .transition(.opacity)
+            }
+        }
+        // What a tap did ("You're now on the 12 at 19:41", Undo) floats over the card's foot for its few
+        // seconds instead of growing it: the steps below stay where the next tap is aimed (QA, 1 Dec 2026:
+        // the banner pushed them down and a tap on Map landed on Undo).
+        .overlay(alignment: .bottomLeading) {
+            if index == current(now), let note = today.cardNote {
+                CardSay(note: note).padding(10).background(Palette.surface, in: .rect(cornerRadius: 16))
+                    .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
         .accessibilityElement(children: .combine)
@@ -329,9 +334,9 @@ struct TravelTrip: View {
             guard let leg = step.leg, trip.legs.indices.contains(leg) else { return step.sub }
             let ride = trip.legs[leg]
             let onBoard = planner.follower.here?.ride?.onBoard == true
-            // Not left yet: how it runs, and the way it goes.
+            // Not left yet: how it runs (only when the board says), and the way it goes.
             if !onBoard, now < ride.departAt.addingTimeInterval(late) {
-                return [lateWords(late), ride.headsign.map { "towards \($0)" }].compactMap { $0 }.joined(separator: " · ")
+                return [ride.delayMin == nil ? nil : lateWords(late), ride.headsign.map { "towards \($0)" }].compactMap { $0 }.joined(separator: " · ")
             }
             guard let left = Guide(trip: trip).rideLeft(leg: leg, at: now, late: late) else { return step.sub }
             if left.stops <= 1 { return "Get off at the next stop · \(ride.to)" }
@@ -341,9 +346,10 @@ struct TravelTrip: View {
             // Walking to a ride: that ride, as late as the board says.
             if let next, next.kind == .ride, let leg = next.leg, trip.legs.indices.contains(leg) {
                 let ride = trip.legs[leg]
-                let delay = TimeInterval(max(0, ride.delayMin ?? 0) * 60)
-                return ride.cancelled ? "\(ride.name) at \(ride.departTime) is cancelled"
-                    : "\(ride.name) at \(ride.departTime) · " + lateWords(delay)
+                if ride.cancelled { return "\(ride.name) at \(ride.departTime) is cancelled" }
+                // No live reading, no "On time" (QA, 1 Dec 2026: said while the board was not live).
+                guard let delayMin = ride.delayMin else { return "\(ride.name) at \(ride.departTime)" }
+                return "\(ride.name) at \(ride.departTime) · " + lateWords(TimeInterval(max(0, delayMin) * 60))
             }
             return step.sub
         case .getOff:
@@ -540,7 +546,8 @@ struct TravelTrip: View {
                 // The steps over the map as live comments: the one you're on at the bottom, the next ones
                 // above it fading out; each ride's stops in it, open (its arrow folds them), the next one live.
                 StepsFeed(trip: trip, current: current, ride: rideTrack(current: current, now: now),
-                          live: steps(current).map { liveLine($0, index: current, now: now) })
+                          live: steps(current).map { liveLine($0, index: current, now: now) },
+                          started: steps(current).map { $0.at <= timetable(now) } ?? true)
                     .frame(height: Self.feedHeight)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
@@ -745,6 +752,8 @@ private struct StepsFeed: View {
     /// The step now, live (the band's line): "Next Bayenthal · 20 stops to go", "Tram 16 at 17:24 ·
     /// 2 min late". Its card says it in place of the step's fixed words, and moves on with the trip.
     var live: String?
+    /// The step now has begun: before it does (leave in 13 min) its card says "Next", not "Now".
+    var started = true
     /// Rides fanned out by hand.
     @State private var opened: Set<Int> = []
     /// Each fan-out or stack, and the ride it was: the feed keeps that ride where the finger is.
@@ -996,12 +1005,13 @@ private struct StepsFeed: View {
                                 Text(step.sub).font(.geist(12)).foregroundStyle(Palette.textSoft).lineLimit(2)
                             }
                             if behind > 0 {
-                                Text("\(behind) stop\(behind == 1 ? "" : "s") · tap to see them").font(.geist(12, .medium)).foregroundStyle(Palette.navTeal)
+                                // The stops it passes, not the ride's count ("15 stops" over "14 stops", QA 1 Dec 2026).
+                                Text("\(behind) stop\(behind == 1 ? "" : "s") on the way · tap to see them").font(.geist(12, .medium)).foregroundStyle(Palette.navTeal)
                             }
                         }
                     },
                     time: step.time,
-                    tag: now ? ("Now", Palette.action, Palette.onAction) : nil)
+                    tag: now ? (started ? "Now" : "Next", Palette.action, Palette.onAction) : nil)
         .contentShape(.rect)
         .onTapGesture { if !shown(index).isEmpty { toggle(index) } }
         .accessibilityElement(children: .combine)
@@ -1031,7 +1041,7 @@ private struct StepsFeed: View {
                                 .font(.geist(12)).foregroundStyle(Palette.textSoft).lineLimit(1)
                                 .contentTransition(.numericText()).animation(.smooth, value: left)
                             if behind > 0 {
-                                Text("\(behind) more stop\(behind == 1 ? "" : "s") · tap to see them").font(.geist(12, .medium)).foregroundStyle(Palette.navTeal)
+                                Text("\(behind) more stop\(behind == 1 ? "" : "s") on the way · tap to see them").font(.geist(12, .medium)).foregroundStyle(Palette.navTeal)
                             }
                         }
                     },

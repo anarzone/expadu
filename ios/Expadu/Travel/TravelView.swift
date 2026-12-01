@@ -2,6 +2,7 @@ import API
 import Core
 import DesignSystem
 import SwiftUI
+import UIKit
 
 /// Travel, as the canvas has it (Main.dc.html): the board in its line's colour to the top. The
 /// station's name (tap: Find a stop), the map, a rail of its lines; your next trip and KVB's big
@@ -17,7 +18,6 @@ struct TravelView: View {
     @State private var model = TravelModel()
     /// The board dragged sideways, to the next line or the one before: how far.
     @State private var lineDrag: CGFloat = 0
-    @State private var lineAxis: Axis?
     @Environment(TripPlanner.self) private var planner
 
     var body: some View {
@@ -230,33 +230,65 @@ struct TravelView: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
+        // A few rows don't fill the screen: it still gives under a pull, so the pull can refresh.
+        .scrollBounceBehavior(.always, axes: .vertical)
         .refreshable { await model.load(session.api) }
-        // Swipe the board sideways: the next line, as the canvas's pages.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 20)
-                .onChanged { value in
-                    let dx = value.translation.width, dy = value.translation.height
-                    if lineAxis == nil { lineAxis = abs(dx) > abs(dy) * 1.5 ? .horizontal : .vertical }
-                    guard lineAxis == .horizontal, (model.station?.lineNames.count ?? 0) > 1 else { return }
-                    lineDrag = dx * 0.7
+        // Swipe the board sideways: the next line, as the canvas's pages. A pan that only begins when the
+        // finger moves sideways, so a pull down still reaches the board and refreshes it (QA, 1 Dec 2026:
+        // the SwiftUI drag over the scroll view took every drag, and pull-to-refresh did nothing).
+        .gesture(SidewaysPan(
+            changed: { dx in
+                guard (model.station?.lineNames.count ?? 0) > 1 else { return }
+                lineDrag = dx * 0.7
+            },
+            ended: { dx, predicted in
+                let far = abs(dx) > 60 || abs(predicted) > 180
+                guard far, let lines = model.station?.lineNames, lines.count > 1 else {
+                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) { lineDrag = 0 }
+                    return
                 }
-                .onEnded { value in
-                    defer { lineAxis = nil }
-                    guard lineAxis == .horizontal else { return }
-                    let far = abs(value.translation.width) > 60 || abs(value.predictedEndTranslation.width) > 180
-                    guard far, let lines = model.station?.lineNames, lines.count > 1 else {
-                        withAnimation(.spring(duration: 0.35, bounce: 0.2)) { lineDrag = 0 }
-                        return
-                    }
-                    let pages: [String?] = [nil] + lines
-                    let i = pages.firstIndex(of: model.line) ?? 0
-                    let next = pages[(i + (value.translation.width < 0 ? 1 : -1) + pages.count) % pages.count]
-                    withAnimation(.snappy) {
-                        model.line = next
-                        lineDrag = 0
-                    }
+                let pages: [String?] = [nil] + lines
+                let i = pages.firstIndex(of: model.line) ?? 0
+                let next = pages[(i + (dx < 0 ? 1 : -1) + pages.count) % pages.count]
+                withAnimation(.snappy) {
+                    model.line = next
+                    lineDrag = 0
                 }
-        )
+            }))
+    }
+}
+
+/// A sideways pan that never takes a drag that starts up or down: the scroll view under it keeps those.
+struct SidewaysPan: UIGestureRecognizerRepresentable {
+    let changed: (CGFloat) -> Void
+    /// How far it went, and where a flick would have carried it.
+    let ended: (CGFloat, CGFloat) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let dx = pan.translation(in: pan.view).x
+        switch pan.state {
+        case .changed: changed(dx)
+        case .ended, .cancelled, .failed: ended(dx, dx + pan.velocity(in: pan.view).x * 0.25)
+        default: break
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard let pan = gesture as? UIPanGestureRecognizer else { return true }
+            let v = pan.velocity(in: pan.view)
+            return abs(v.x) > abs(v.y) * 1.5
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }
 
