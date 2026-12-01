@@ -570,13 +570,20 @@ struct ComposerScreen: View {
                                            head: first.title, sub: first.place ?? "", cta: "See what’s on", question: "What’s on \(when)?"))
             }
         }
+        // After dark the outdoors poster offers somewhere warm instead: at 18:55 in December it sent them
+        // to the woods (QA, 1 Dec 2026). The hour's own sky says night.
+        let dark = today.page?.weather?.hours.first?.icon?.contains("night") ?? false
+        let outdoors = dark
+            ? ComposerPoster(label: "Outdoors", colour: Color(hex: 0x008540), ink: .white, mark: .pin,
+                             tape: "Tonight", head: "Somewhere warm to sit", sub: "Cosy places near you", cta: "Show me", question: "Somewhere warm and cosy to sit tonight")
+            : ComposerPoster(label: "Outdoors", colour: Color(hex: 0x008540), ink: .white, mark: .pin,
+                             tape: "Close by", head: "A little time outdoors", sub: "Parks and walks near you", cta: "Show me", question: "A little time outdoors")
         let own: [ComposerPoster] = [
             ComposerPoster(label: "Plan", colour: Color(hex: 0xFFCC33), ink: Color(hex: 0x211D15), mark: .spark,
                            tape: "One day at a time", head: "Plan my Saturday", sub: "Tell Composer what you feel like", cta: "Plan it", question: "Plan my Saturday"),
             ComposerPoster(label: "Nearby", colour: Color(hex: 0x00768B), ink: .white, mark: .pin,
                            tape: "Open late", head: "Somewhere quiet to work", sub: "Cafés near you", cta: "Find me a place", question: "Somewhere quiet to work"),
-            ComposerPoster(label: "Outdoors", colour: Color(hex: 0x008540), ink: .white, mark: .pin,
-                           tape: "Close by", head: "A little time outdoors", sub: "Parks and walks near you", cta: "Show me", question: "A little time outdoors"),
+            outdoors,
             ComposerPoster(label: "Events", colour: Color(hex: 0x4A2BD0), ink: .white, mark: .calendar,
                            tape: "In Cologne", head: "What’s on this weekend", sub: "Events near you", cta: "See what’s on", question: "What’s on this weekend"),
             ComposerPoster(label: "Step-free", colour: Color(hex: 0x0074AD), ink: .white, mark: .pin,

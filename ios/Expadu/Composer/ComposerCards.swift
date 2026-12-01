@@ -201,7 +201,7 @@ private struct DeparturesCard: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(row.dest).font(.geist(15.5, .semibold)).foregroundStyle(row.cancelled ? Palette.textSoft : Palette.text)
                                 .strikethrough(row.cancelled)
-                            if let via = row.via { Text("via \(via)").font(.geist(12.5)).foregroundStyle(Palette.textSoft).lineLimit(1) }
+                            if let via = row.via, !via.isEmpty { Text("via \(via)").font(.geist(12.5)).foregroundStyle(Palette.textSoft).lineLimit(1) }
                         }
                         Spacer(minLength: 4)
                         VStack(alignment: .trailing, spacing: 1) {
