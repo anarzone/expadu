@@ -51,8 +51,6 @@ final class TravelModel {
     var loadingName: String? { reply == nil ? picked : nil }
     private(set) var linesMap: LinesMap?
     private(set) var routes: [String: LineRoute] = [:]
-    private(set) var stopBoards: [String: LineStop] = [:]
-    private var reading: Set<String> = []
     private let locator = OneLocation()
     private var refreshing: Task<Void, Never>?
 
@@ -259,43 +257,21 @@ final class TravelModel {
         } catch {}
     }
 
-    /// The stops a run goes on to from here, and the ones before, from the timetable's route.
-    func stops(for dir: Station.Direction, line: String) -> (before: [LineRoute.Stop], after: [LineRoute.Stop])? {
+    /// The stops a run goes on to from here, the stop itself and the ones before, from the timetable's route.
+    func stops(for dir: Station.Direction, line: String) -> (before: [LineRoute.Stop], here: LineRoute.Stop, after: [LineRoute.Stop])? {
         guard let route = routes[line], let station else { return nil }
         let names = [dir.dest] + dir.via
         for way in route.ways {
-            guard let here = way.stops.firstIndex(where: { $0.here || Self.same($0.name, station.name) }) else { continue }
+            // The stop flagged as here, else the one of exactly its name: "Merkenich" must not stand in for "Merkenich Mitte".
+            guard let here = way.stops.firstIndex(where: \.here) ?? way.stops.firstIndex(where: { Self.plain($0.name) == Self.plain(station.name) }) else { continue }
             let after = Array(way.stops[(here + 1)...])
             // The way whose next stops are this run's via, or which ends where it goes.
             if after.contains(where: { stop in names.contains { Self.same(stop.name, $0) } }) || Self.same(way.towards, dir.dest) {
-                return (Array(way.stops[..<here]), after)
+                return (Array(way.stops[..<here]), way.stops[here], after)
             }
         }
         return nil
     }
-
-    /// A stop's own board on this line, read once as its row shows.
-    func readStop(_ name: String, line: String, _ api: AppAPI) async {
-        let key = "\(line)|\(name)"
-        guard stopBoards[key] == nil, !reading.contains(key) else { return }
-        reading.insert(key)
-        defer { reading.remove(key) }
-        do throws(APIFailure) {
-            if let board = try await api.lineStop(line, stop: name) { stopBoards[key] = board }
-        } catch {}
-    }
-
-    /// When this run reaches a stop further on: that stop's first run this way at or after it leaves here.
-    func time(at stop: String, line: String, ahead: [String], after: Date) -> (time: String, live: Bool, date: Date)? {
-        guard let board = stopBoards["\(line)|\(stop)"] else { return nil }
-        let towards = board.dirs.filter { dir in ([dir.dest] + dir.via).contains { name in ahead.contains { Self.same($0, name) } } }
-        let pick = (towards.isEmpty ? board.dirs : towards).flatMap(\.runs)
-            .filter { !$0.cancelled && ($0.date ?? .distantPast) >= after }
-            .sorted { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
-        return pick.first.flatMap { run in run.date.map { (run.time, run.timeBasis.isLive && !board.isStale, $0) } }
-    }
-
-    func board(_ name: String, line: String) -> Bool { stopBoards["\(line)|\(name)"] != nil }
 
     // MARK: Map
 
@@ -320,7 +296,7 @@ final class TravelModel {
         return !x.isEmpty && !y.isEmpty && (x == y || x.contains(y) || y.contains(x))
     }
 
-    private static func plain(_ text: String) -> String {
+    static func plain(_ text: String) -> String {
         text.lowercased()
             .folding(options: .diacriticInsensitive, locale: .init(identifier: "de"))
             .replacingOccurrences(of: "köln ", with: "")

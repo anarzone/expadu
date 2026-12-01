@@ -9330,6 +9330,8 @@ public enum Operations {
                                     public var here: Swift.Bool
                                     /// - Remark: Generated from `#/paths/travel/line-route/GET/responses/200/content/json/route/WaysPayload/StopsPayload/changes`.
                                     public var changes: [Swift.String]
+                                    /// - Remark: Generated from `#/paths/travel/line-route/GET/responses/200/content/json/route/WaysPayload/StopsPayload/at`.
+                                    public var at: Swift.Int?
                                     /// Creates a new `StopsPayloadPayload`.
                                     ///
                                     /// - Parameters:
@@ -9338,18 +9340,21 @@ public enum Operations {
                                     ///   - board:
                                     ///   - here:
                                     ///   - changes:
+                                    ///   - at:
                                     public init(
                                         name: Swift.String,
                                         city: Swift.String? = nil,
                                         board: Swift.Bool,
                                         here: Swift.Bool,
-                                        changes: [Swift.String]
+                                        changes: [Swift.String],
+                                        at: Swift.Int? = nil
                                     ) {
                                         self.name = name
                                         self.city = city
                                         self.board = board
                                         self.here = here
                                         self.changes = changes
+                                        self.at = at
                                     }
                                     public enum CodingKeys: String, CodingKey {
                                         case name
@@ -9357,6 +9362,7 @@ public enum Operations {
                                         case board
                                         case here
                                         case changes
+                                        case at
                                     }
                                 }
                                 /// - Remark: Generated from `#/paths/travel/line-route/GET/responses/200/content/json/route/WaysPayload/stops`.

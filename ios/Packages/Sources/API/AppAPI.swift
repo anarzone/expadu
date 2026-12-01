@@ -965,14 +965,6 @@ public struct AppAPI: Sendable {
         do { return try TravelJSONAccess.decode(Wrap.self, reply.data).route } catch { throw .unreachable }
     }
 
-    /// One stop's runs on a line.
-    public func lineStop(_ line: String, stop: String) async throws(APIFailure) -> LineStop? {
-        let reply = try await composer("GET", "travel/line-stop?" + Self.query([("stop", stop), ("line", line)]))
-        guard reply.status == 200 else { throw .unreachable }
-        struct Wrap: Decodable { let stop: LineStop? }
-        do { return try TravelJSONAccess.decode(Wrap.self, reply.data).stop } catch { throw .unreachable }
-    }
-
     /// Travel's map: the lines through the station and their next stops.
     public func linesMap(stop: String, latitude: Double?, longitude: Double?) async throws(APIFailure) -> LinesMap? {
         var pairs = [("stop", stop)]

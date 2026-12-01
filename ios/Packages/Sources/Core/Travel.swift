@@ -288,6 +288,8 @@ public struct LineRoute: Decodable, Equatable, Sendable {
         public let city: String?
         public let here: Bool
         public let changes: [String]
+        /// Minutes from the way's first stop, by the timetable: a run's time here plus the difference.
+        public let at: Int?
     }
 
     public struct Way: Decodable, Equatable, Sendable {
@@ -299,24 +301,6 @@ public struct LineRoute: Decodable, Equatable, Sendable {
     public let line: String
     public let mode: String
     public let ways: [Way]
-}
-
-/// The stop's own board for one line, read as its row comes into view.
-public struct LineStop: Decodable, Equatable, Sendable {
-    public let name: String
-    public let timeBasis: TimeBasis
-    public let isStale: Bool
-    public let dirs: [Station.Direction]
-
-    enum CodingKeys: String, CodingKey { case name, timeBasis, isStale, dirs }
-
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        name = try c.decode(String.self, forKey: .name)
-        timeBasis = try c.decodeIfPresent(TimeBasis.self, forKey: .timeBasis) ?? .scheduled
-        isStale = try c.decodeIfPresent(Bool.self, forKey: .isStale) ?? false
-        dirs = (try? c.decodeIfPresent([Lossy<Station.Direction>].self, forKey: .dirs))?.compactMap(\.value) ?? []
-    }
 }
 
 /// Travel's map: the lines through a station, each way's next two stops and where it ends, as points.
