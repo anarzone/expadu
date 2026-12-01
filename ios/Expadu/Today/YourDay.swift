@@ -752,6 +752,10 @@ struct AddPlanSheet: View {
     @State private var place = ""
     @State private var at = Calendar.current.date(bySettingHour: 16, minute: 0, second: 0, of: .now) ?? .now
     @State private var picking = false
+    /// Whether the plan is for today (Add a plan can be for another day too).
+    private var forToday: Bool { date == AddPlanSheet.day.string(from: .now) }
+    /// A new plan for today can't start before now (QA, 1 Dec 2026: 16:00 was accepted at 20:12).
+    private var passed: Bool { editing == nil && forToday && at <= .now }
     @State private var saving = false
     @FocusState private var focus: Field?
 
@@ -783,10 +787,14 @@ struct AddPlanSheet: View {
             }
             .buttonStyle(.plain)
             if picking {
-                DatePicker("At", selection: $at, displayedComponents: .hourAndMinute)
+                DatePicker("At", selection: $at, in: pickable, displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel).labelsHidden()
                     .frame(maxWidth: .infinity)
                     .transition(.opacity.combined(with: .offset(y: -6)))
+            }
+            if passed {
+                Text("That time has passed. Pick a later one.").font(.geist(13.5)).foregroundStyle(Palette.conflictText)
+                    .transition(.opacity)
             }
             Button(action: save) {
                 Group {
@@ -813,12 +821,41 @@ struct AddPlanSheet: View {
                 place = editing.place ?? ""
                 if let start = editing.start, let time = Self.time(start) { at = time }
             } else {
+                if forToday { at = Self.nextHalfHour() }
                 focus = .what
             }
         }
     }
 
-    private var ready: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var ready: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !passed }
+
+    /// The wheel's times: from now on for a new plan today, else the whole day.
+    private var pickable: ClosedRange<Date> {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: .now)
+        let end = calendar.date(bySettingHour: 23, minute: 59, second: 0, of: .now) ?? .now
+        return (editing == nil && forToday ? min(.now, end) : start)...end
+    }
+
+    /// The next half hour from now: Add a plan at 20:12 starts at 20:30. Never past 23:30.
+    static func nextHalfHour(after now: Date = .now) -> Date {
+        let calendar = Calendar.current
+        var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: now)
+        let late = (parts.minute ?? 0) >= 30
+        parts.minute = late ? 0 : 30
+        let half = calendar.date(from: parts) ?? now
+        let next = late ? calendar.date(byAdding: .hour, value: 1, to: half) ?? half : half
+        let latest = calendar.date(bySettingHour: 23, minute: 30, second: 0, of: now) ?? now
+        return calendar.isDate(next, inSameDayAs: now) ? min(next, latest) : latest
+    }
+
+    private static let day: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "Europe/Berlin")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
 
     /// The canvas's .fld2: a small label over the value, on the card with its hairline.
     private func field(_ label: String, @ViewBuilder value: () -> some View) -> some View {
