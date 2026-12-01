@@ -3763,6 +3763,8 @@ extension Components {
                 public var arriveTime: Swift.String?
                 /// - Remark: Generated from `#/components/schemas/TodayResource/trip/start_time`.
                 public var startTime: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/TodayResource/trip/for_plan`.
+                public var forPlan: Swift.Bool?
                 /// - Remark: Generated from `#/components/schemas/TodayResource/trip/LegsPayload`.
                 public struct LegsPayloadPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/components/schemas/TodayResource/trip/LegsPayload/mode`.
@@ -3966,22 +3968,26 @@ extension Components {
                 ///   - to:
                 ///   - arriveTime:
                 ///   - startTime:
+                ///   - forPlan:
                 ///   - legs:
                 public init(
                     to: Swift.String,
                     arriveTime: Swift.String? = nil,
                     startTime: Swift.String? = nil,
+                    forPlan: Swift.Bool? = nil,
                     legs: Components.Schemas.TodayResource.TripPayload.LegsPayload
                 ) {
                     self.to = to
                     self.arriveTime = arriveTime
                     self.startTime = startTime
+                    self.forPlan = forPlan
                     self.legs = legs
                 }
                 public enum CodingKeys: String, CodingKey {
                     case to
                     case arriveTime = "arrive_time"
                     case startTime = "start_time"
+                    case forPlan = "for_plan"
                     case legs
                 }
             }

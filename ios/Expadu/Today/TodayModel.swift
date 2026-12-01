@@ -663,7 +663,7 @@ final class TodayModel {
     func startTrip(_ api: AppAPI, way: TodayPage.Way, replace: Bool = true, opened: (() -> Void)? = nil) async -> Bool {
         startProblem = nil
         let shown: TodayPage.Trip?? = way.legs.isEmpty ? nil
-            : .some(showStarting(TodayPage.Trip(to: page?.leave?.to ?? "", arriveTime: way.arriveTime, startTime: page?.leave?.start, legs: way.legs)))
+            : .some(showStarting(TodayPage.Trip(to: page?.leave?.to ?? "", arriveTime: way.arriveTime, startTime: page?.leave?.start, legs: way.legs, forPlan: true)))
         if shown != nil { opened?() }
         do throws(APIFailure) {
             let started = try await api.startTrip(way: way, latitude: place?.latitude, longitude: place?.longitude, replace: replace)

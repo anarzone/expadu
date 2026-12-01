@@ -135,7 +135,7 @@ struct TravelTrip: View {
                     dismiss()
                 }
             }
-        } message: { Text("Live directions stop, but the trip stays on your day.") }
+        } message: { Text(trip.endWords) }
         .onAppear {
             planner.follow(trip)
             if let view = planner.tripOpens { mapOn = view == .map; planner.tripOpens = nil }

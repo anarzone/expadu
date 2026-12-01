@@ -1457,7 +1457,7 @@ public struct AppAPI: Sendable {
                                               turns: leg.turns.map { TodayPage.Turn(direction: $0.direction, street: $0.street, metres: $0.metres, polyline: $0.polyline, levelChange: $0.levelChange) },
                                               stopsOnTheWay: leg.stopsOnTheWay.map { TodayPage.Trip.Leg.Stop(name: $0.name, time: $0.time, latitude: $0.lat, longitude: $0.lng) },
                                               delayMin: leg.delayMin, cancelled: leg.cancelled)
-                })
+                }, forPlan: trip.forPlan ?? false)
             }
             page.welcome = today.welcome
             page.personalised = today.personalised

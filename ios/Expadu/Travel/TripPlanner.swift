@@ -397,7 +397,7 @@ final class TripPlanner {
         defer { busy = nil }
         let start = from ?? here.map { TripPoint(name: "Your location", lat: $0.latitude, lng: $0.longitude) }
         let chosen = TodayPage.Trip(to: destination.name, arriveTime: option.journey.arriveTime,
-                                    startTime: target?.startDate.map(TodayPage.clock), legs: option.journey.tripLegs)
+                                    startTime: target?.startDate.map(TodayPage.clock), legs: option.journey.tripLegs, forPlan: target != nil)
         let before = today.showStarting(chosen)
         // Picked on Plan a trip (not new routes over the trip screen): it goes without its own motion,
         // so the trip rises straight over where it was.

@@ -14667,6 +14667,9 @@
                                     "null"
                                 ]
                             },
+                            "for_plan": {
+                                "type": "boolean"
+                            },
                             "legs": {
                                 "type": "array",
                                 "items": {
