@@ -412,8 +412,6 @@ public struct TodayPage: Equatable, Sendable {
             self.forPlan = forPlan
         }
 
-        /// What "End trip" asks: only a trip started for a plan stays on the day (QA, 1 Dec 2026).
-        public var endWords: String { forPlan ? "Live directions stop, but your plan stays on your day." : "Live directions stop." }
 
         /// The canvas's steps for this trip: walk, ride, get off, you're there.
         public var steps: [Step] { Step.of(legs, to: to, start: startTime) }

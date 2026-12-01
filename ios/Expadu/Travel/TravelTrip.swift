@@ -24,7 +24,6 @@ struct TravelTrip: View {
     @State private var fitTick = 0
     /// On the map: the steps in the lower left, over the map (the map moves up to keep you in sight).
     @State private var stepsOpen = true
-    @State private var asking = false
     /// Each step swiped to, for its tick.
     @State private var swiped = 0
     /// The step held: pulled down (the whole screen follows, to minimise) or dragged sideways (the step
@@ -126,16 +125,6 @@ struct TravelTrip: View {
             try? await Task.sleep(for: .seconds(6))
             withAnimation(.smooth) { looking = nil }
         }
-        .alert("End this trip?", isPresented: $asking) {
-            Button("Keep", role: .cancel) {}
-            Button("End trip", role: .destructive) {
-                Task {
-                    await today.endTrip(session.api, arrived: false)
-                    planner.stopFollowing()
-                    dismiss()
-                }
-            }
-        } message: { Text(trip.endWords) }
         .onAppear {
             planner.follow(trip)
             if let view = planner.tripOpens { mapOn = view == .map; planner.tripOpens = nil }
@@ -218,7 +207,14 @@ struct TravelTrip: View {
             }
             .accessibilityLabel("Trip options")
             // Ending the trip is always in sight; it asks first, so a stray tap can't end it.
-            Button { asking = true } label: {
+            // Ends at once; Today says so with Undo (no "End this trip?" first, QA 1 Dec 2026).
+            Button {
+                Task {
+                    await today.endTrip(session.api, arrived: false)
+                    planner.stopFollowing()
+                    dismiss()
+                }
+            } label: {
                 Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).frame(width: 42, height: 42).contentShape(.circle)
             }
             .buttonStyle(PressStyle())

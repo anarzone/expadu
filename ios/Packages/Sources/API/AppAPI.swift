@@ -329,14 +329,13 @@ public struct AppAPI: Sendable {
     }
 
     /// I'm there: the trip ends.
-    public func endTrip() async throws(APIFailure) {
-        let output = try await calling { try await client.todayTrip_end() }
-        switch output {
-        case .ok: return
-        case .unauthorized: throw .signedOut
-        case let .undocumented(status, _): throw failure(status)
-        default: throw .unreachable
-        }
+    /// Ends the trip at once; what comes back puts it back (Undo), nil when none was running.
+    @discardableResult
+    public func endTrip() async throws(APIFailure) -> String? {
+        let reply = try await composer("DELETE", "today/trip")
+        if reply.status == 401 { throw .signedOut }
+        guard (200..<300).contains(reply.status) else { throw failure(reply.status) }
+        return (try? JSONSerialization.jsonObject(with: reply.data) as? [String: Any])?["undo"] as? String
     }
 
     /// Use this: the plan keeps that way. Returns what Undo sends.

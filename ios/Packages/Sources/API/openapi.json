@@ -5291,14 +5291,33 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "ended": {
-                                            "type": "boolean"
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "ended": {
+                                                    "type": "boolean"
+                                                },
+                                                "undo": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "ended",
+                                                "undo"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "ended": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "ended"
+                                            ]
                                         }
-                                    },
-                                    "required": [
-                                        "ended"
                                     ]
                                 }
                             }

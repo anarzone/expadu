@@ -719,8 +719,10 @@ final class TodayModel {
     func endTrip(_ api: AppAPI, arrived: Bool) async {
         withAnimation(.spring(duration: 0.45, bounce: 0.25)) { finishing = arrived }
         let shown = Date.now
+        let forPlan = page?.trip?.forPlan ?? false
+        let undo: String?
         do throws(APIFailure) {
-            try await api.endTrip()
+            undo = try await api.endTrip()
             TripActivity.shared.end()
         } catch {
             withAnimation(.easeOut(duration: 0.25)) { finishing = nil }
@@ -733,13 +735,17 @@ final class TodayModel {
         await load(api, quietly: true, animated: Motion.ios(0.5))
         // Cleared only once the card is gone, so it leaves still showing the finish.
         Task { try? await Task.sleep(for: .seconds(0.7)); finishing = nil }
-        let text = arrived ? "You made it." : page?.leave?.leaveTime.map { "Trip ended. Your leave time of \($0) still stands." } ?? "Trip ended."
+        // Only a trip started for a plan leaves something on the day (QA, 1 Dec 2026: "the trip stays on
+        // your day" was said of every trip). Ended at once, with Undo.
+        let text = arrived ? "You made it." : page?.leave?.leaveTime.map { "Trip ended. Your leave time of \($0) still stands." }
+            ?? (forPlan ? "Trip ended. Your plan stays on your day." : "Trip ended.")
+        let back: Note.Undo? = arrived ? nil : undo.map { .trip($0) }
         // In the Leave card when there is one; otherwise the line over the bar.
         if page?.leave?.isKnown == true {
             cardFlips += 1
-            sayInCard(Note(text: text, symbol: "checkmark"))
+            sayInCard(Note(text: text, symbol: "checkmark", undo: back))
         } else {
-            say(Note(text: text, symbol: "checkmark"))
+            say(Note(text: text, symbol: "checkmark", undo: back))
         }
     }
 
