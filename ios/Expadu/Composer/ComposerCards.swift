@@ -412,7 +412,9 @@ private struct EventsCard: View {
                     }
                 }
                 .padding(.vertical, 8).padding(.horizontal, 2)
+                .scrollTargetLayout()
             }
+            .scrollTargetBehavior(.viewAligned)
             .sideways()
             .scrollIndicators(.hidden)
             .scrollClipDisabled()

@@ -420,8 +420,8 @@ enum ComposerLook {
     }
 }
 
-/// A way into Composer on a page ("Plan my day", "Ask Composer"): an ink capsule with the spark,
-/// ringed in Composer's colours, the ring turning slowly as the Composer button's does.
+/// A way into Composer on a page ("Plan my day", "Ask Composer"): an ink button with the spark, its
+/// corners the app's (no pills, 9 Nov), ringed in Composer's colours, turning as the Composer button's does.
 struct AskComposerLabel: View {
     let title: String
     var height: CGFloat = 50
@@ -435,8 +435,8 @@ struct AskComposerLabel: View {
         .font(.geist(16, .semibold)).foregroundStyle(.white)
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity).frame(height: height)
-        .glassEffect(.regular.tint(ComposerLook.ink).interactive(), in: .capsule)
-        .overlay { TurningCapsuleBorder(period: reduceMotion ? 0 : 12) }
+        .glassEffect(.regular.tint(ComposerLook.ink).interactive(), in: .rect(cornerRadius: 14, style: .continuous))
+        .overlay { TurningCapsuleBorder(period: reduceMotion ? 0 : 12, cornerRadius: 14) }
     }
 }
 
@@ -625,7 +625,8 @@ struct AccountButton: View {
 
     var body: some View {
         Menu {
-            Text(session.email)
+            // Breaks after "@" or a dot when it must, never mid-word with a hyphen (QA, 1 Dec 2026: "exam-ple").
+            Text(session.email.replacingOccurrences(of: "@", with: "@\u{200B}").replacingOccurrences(of: ".", with: ".\u{200B}"))
             Button("What Expadu knows", systemImage: "person.text.rectangle") { pages.openKnows() }
             Button("Notifications", systemImage: "bell") { pages.openNotifications() }
             Divider()

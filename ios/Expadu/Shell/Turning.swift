@@ -36,11 +36,14 @@ struct TurningImage: UIViewRepresentable {
 struct TurningCapsuleBorder: UIViewRepresentable {
     var lineWidth: CGFloat = 2.5
     let period: Double
+    /// The corners' radius; nil runs a capsule (the Composer button's circle).
+    var cornerRadius: CGFloat?
 
     func makeUIView(context: Context) -> BorderView { BorderView(lineWidth: lineWidth) }
 
     func updateUIView(_ view: BorderView, context: Context) {
         view.period = period
+        view.cornerRadius = cornerRadius
         view.setNeedsLayout()
     }
 
@@ -49,6 +52,7 @@ struct TurningCapsuleBorder: UIViewRepresentable {
         private let stroke = CAShapeLayer()
         private let lineWidth: CGFloat
         var period: Double = 12
+        var cornerRadius: CGFloat?
 
         init(lineWidth: CGFloat) {
             self.lineWidth = lineWidth
@@ -80,7 +84,7 @@ struct TurningCapsuleBorder: UIViewRepresentable {
             gradient.position = CGPoint(x: bounds.midX, y: bounds.midY)
             stroke.frame = bounds
             let inset = bounds.insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
-            stroke.path = UIBezierPath(roundedRect: inset, cornerRadius: inset.height / 2).cgPath
+            stroke.path = UIBezierPath(roundedRect: inset, cornerRadius: cornerRadius.map { max(0, $0 - lineWidth / 2) } ?? inset.height / 2).cgPath
             CATransaction.commit()
             Turn.apply(period, to: gradient)
         }
