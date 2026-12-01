@@ -73,7 +73,9 @@ private struct ColumnScene: UIViewRepresentable {
         view.isPlaying = false
         view.rendersContinuously = false
         context.coordinator.view = view
-        view.addGestureRecognizer(UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:))))
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pan(_:)))
+        pan.delegate = context.coordinator
+        view.addGestureRecognizer(pan)
         view.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:))))
         // It spins in once its posters are printed, as the canvas's waits for its fonts.
         let coordinator = context.coordinator, still = reduceMotion
@@ -93,7 +95,7 @@ private struct ColumnScene: UIViewRepresentable {
     static func dismantleUIView(_ view: SCNView, coordinator: Coordinator) { coordinator.stop() }
 
     @MainActor
-    final class Coordinator: NSObject {
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: ColumnScene
         let scene = SCNScene()
         let camera = SCNNode()
@@ -334,6 +336,14 @@ private struct ColumnScene: UIViewRepresentable {
             if delta < -count / 2 { delta += count }
             let from = rot
             run(.spin(from: from, to: (rot / step).rounded() * step - Double(delta) * step, began: CACurrentMediaTime(), duration: 0.7, power: 3))
+        }
+
+        /// A rightward drag from the screen's left edge opens the drawer, as everywhere else; it doesn't
+        /// turn the column (QA, 1 Dec 2026).
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard let pan = gesture as? UIPanGestureRecognizer, let window = pan.view?.window else { return true }
+            let startX = pan.location(in: window).x - pan.translation(in: window).x
+            return !(startX < 24 && pan.translation(in: window).x > 0)
         }
 
         @objc func pan(_ gesture: UIPanGestureRecognizer) {

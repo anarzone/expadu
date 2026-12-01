@@ -37,6 +37,7 @@ struct ComposerPlacesCard: View {
                 .padding(.vertical, 2)
                 .animation(reduceMotion ? nil : Motion.ios(0.35), value: Array(left.keys))
             }
+            .sideways()
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
             Text("Maps © OpenStreetMap contributors, OpenFreeMap.").font(.geist(12.5)).foregroundStyle(Palette.textSoft)

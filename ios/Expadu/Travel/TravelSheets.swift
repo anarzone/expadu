@@ -163,15 +163,13 @@ struct DepartureSheet: View {
                     }
                 }
                 StopRow(name: here, time: (chosen.run.time, chosen.run.timeBasis.isLive), ride: nil, colour: look.base, kind: route.before.isEmpty ? .first : .here, changes: [], open: nil)
-                let times = arrivals(after, line: open.line, dest: chosen.dir.dest, leaves: leaves)
+                let times = arrivals(after, from: route.here, leaves: leaves)
                 ForEach(Array(after.enumerated()), id: \.offset) { i, stop in
                     let at = times[i].map { (time: $0.time, live: $0.live) }
                     let ride: String? = at.flatMap { Self.minutes(from: chosen.run.time, to: $0.time) }.map { "\($0) min" }
-                    StopRow(name: stop.name, time: at, ride: ride, colour: look.base, kind: i == after.count - 1 ? .last : .stop, changes: stop.changes,
-                            loading: !model.board(stop.name, line: open.line)) {
+                    StopRow(name: stop.name, time: at, ride: ride, colour: look.base, kind: i == after.count - 1 ? .last : .stop, changes: stop.changes) {
                         Task { await model.go(to: stop.name, session.api) }
                     }
-                    .task { await model.readStop(stop.name, line: open.line, session.api) }
                 }
             }
         } else {
@@ -185,17 +183,23 @@ struct DepartureSheet: View {
         }
     }
 
-    /// Each stop's time for this tram, in order: never before the stop ahead of it, so an earlier
-    /// tram's time at a stop further on is never taken for this one's. A stop not yet read leaves a gap.
-    private func arrivals(_ stops: [LineRoute.Stop], line: String, dest: String, leaves: Date) -> [(time: String, live: Bool, date: Date)?] {
-        var last = leaves
-        return stops.enumerated().map { i, stop in
-            let ahead = stops.dropFirst(i + 1).map(\.name) + [dest]
-            guard let at = model.time(at: stop.name, line: line, ahead: ahead, after: last) else { return nil }
-            last = at.date
-            return at
+    /// Each stop's time for this tram: its time here plus the timetable's minutes between the two
+    /// stops. Not live: only the time here is read from the board. No minutes, no time.
+    private func arrivals(_ stops: [LineRoute.Stop], from here: LineRoute.Stop?, leaves: Date) -> [(time: String, live: Bool)?] {
+        guard let start = here?.at else { return stops.map { _ in nil } }
+        return stops.map { stop in
+            guard let at = stop.at, at >= start else { return nil }
+            return (Self.clock.string(from: leaves.addingTimeInterval(Double(at - start) * 60)), false)
         }
     }
+
+    private static let clock: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "de_DE")
+        f.timeZone = TimeZone(identifier: "Europe/Berlin")
+        f.dateFormat = "HH:mm"
+        return f
+    }()
 
     static func minutes(from a: String, to b: String) -> Int? {
         func value(_ t: String) -> Int? {
@@ -218,7 +222,6 @@ private struct StopRow: View {
     let colour: Color
     let kind: Kind
     let changes: [String]
-    var loading = false
     let open: (() -> Void)?
 
     var body: some View {
@@ -254,8 +257,6 @@ private struct StopRow: View {
                 if let time {
                     Text(time.time).font(.geist(13.5, kind == .here || kind == .first ? .bold : .semibold)).monospacedDigit()
                         .foregroundStyle(time.live ? Palette.text : Palette.textSoft)
-                } else if loading {
-                    Text("…").font(.geist(13.5)).foregroundStyle(Palette.textSoft)
                 }
                 if open != nil { Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.textSoft) }
             }

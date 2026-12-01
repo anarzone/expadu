@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\DB;
  * owner's "build it", 23 Oct 2026): each way's stops in order, from the
  * static timetable's most common trip that way through here, with the town
  * each stop is in, the other trams that stop there, and how long it takes
- * end to end. Each stop's own times come from its own board (LineStopController).
+ * end to end, and each stop's minutes from that trip's start, so a run's
+ * time at every stop is its time here plus the difference (QA, 1 Dec 2026:
+ * reading each stop's own board put a tram 42 min apart across three stops).
  * Only today's trips count, so works show as they run (16 ends at Ubierring,
  * 17 Oct to 2 Nov 2026); a line with none today has no ways. Nothing when
  * the timetable doesn't know the station or the line.
@@ -40,14 +42,14 @@ class LineRoute
      * @return array{
      *     line: string,
      *     mode: 'tram'|'rail',
-     *     ways: list<array{towards: string, minutes: int|null, stops: list<array{name: string, city: string|null, board: bool, here: bool, changes: list<string>}>}>,
+     *     ways: list<array{towards: string, minutes: int|null, stops: list<array{name: string, city: string|null, board: bool, here: bool, changes: list<string>, at: int|null}>}>,
      *     elsewhere: list<array{from: string, to: string}>
      * }|null  no ways when the line doesn't run here today
      */
     public function for(string $station, float $lat, float $lng, string $line): ?array
     {
         $day = GtfsDepartureService::serviceDay();
-        $key = 'travel:line-route:v3:'.Cache::get(GtfsDepartureService::GENERATION_KEY, 0).':'.$day->format('Ymd').':'.md5(mb_strtolower($station).'|'.round($lat, 4).'|'.round($lng, 4).'|'.$line);
+        $key = 'travel:line-route:v4:'.Cache::get(GtfsDepartureService::GENERATION_KEY, 0).':'.$day->format('Ymd').':'.md5(mb_strtolower($station).'|'.round($lat, 4).'|'.round($lng, 4).'|'.$line);
 
         // Cached as scalars only (arrays), for the service day (to 03:00).
         return Cache::remember($key, $day->copy()->addDay()->addHours(3), fn () => $this->build($station, $lat, $lng, $line));
@@ -119,6 +121,8 @@ class LineRoute
                     ...$signs[$stop->stop_id],
                     'here' => in_array($stop->stop_id, $ids, true),
                     'changes' => $changes[$stop->stop_id] ?? [],
+                    // Minutes from the trip's first stop, by the timetable.
+                    'at' => self::minutesBetween((string) $run->first()->departure_time, (string) ($stop->arrival_time ?: $stop->departure_time)),
                 ])->all(),
             ];
         }

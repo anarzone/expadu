@@ -3385,6 +3385,12 @@
                                                                             "items": {
                                                                                 "type": "string"
                                                                             }
+                                                                        },
+                                                                        "at": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
                                                                         }
                                                                     },
                                                                     "required": [
@@ -3392,7 +3398,8 @@
                                                                         "city",
                                                                         "board",
                                                                         "here",
-                                                                        "changes"
+                                                                        "changes",
+                                                                        "at"
                                                                     ]
                                                                 }
                                                             }
@@ -14659,6 +14666,9 @@
                                     "string",
                                     "null"
                                 ]
+                            },
+                            "for_plan": {
+                                "type": "boolean"
                             },
                             "legs": {
                                 "type": "array",

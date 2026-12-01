@@ -95,7 +95,7 @@ struct TripCard: View {
                     planner.stopFollowing()
                 }
             }
-        } message: { Text("Live directions stop, but the trip stays on your day.") }
+        } message: { Text(trip.endWords) }
     }
 
     private func card(_ live: TodayPage.Live, at date: Date) -> some View {

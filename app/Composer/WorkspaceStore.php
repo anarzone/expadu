@@ -526,6 +526,10 @@ class WorkspaceStore
         if (in_array($input['action'], ['edit', 'remove', 'replace'])) {
             $this->require($index !== false, 'not_in_plan', 'That activity is no longer in this plan.');
         }
+        // Nothing new goes on a day that's over (QA, 1 Dec 2026: an old answer's 20 Nov listing was added).
+        if (in_array($input['action'], ['add', 'replace', 'appointment'], true)) {
+            $this->require($date >= now('Europe/Berlin')->format('Y-m-d'), 'past', 'That day is over.');
+        }
         switch ($input['action']) {
             case 'edit':
                 $name = $slots[$index]['name'];
@@ -566,6 +570,10 @@ class WorkspaceStore
                 array_splice($slots, $index, 1);
                 break;
             case 'appointment':
+                // Not over yet: it starts later, or it's on now (its end after its start, later today).
+                $from = CarbonImmutable::parse("{$date} {$input['start']}", 'Europe/Berlin');
+                $until = CarbonImmutable::parse("{$date} {$input['end']}", 'Europe/Berlin');
+                $this->require($from->isFuture() || ($until > $from && $until->isFuture()), 'past', 'That time has passed.');
                 $slots[] = $this->setTime(['id' => 'personal:'.Str::uuid(), 'type' => 'personal', 'name' => $input['name'], 'location' => $input['location'] ?? null, 'category' => 'appointment', 'swappable' => false, 'subtitle' => 'Personal plan', ...$this->placePoint($input['location'] ?? null, $input['lat'] ?? null, $input['lng'] ?? null)], $date, $input['start'], $input['end']);
                 $label = "Added {$input['name']}";
                 break;
@@ -590,6 +598,13 @@ class WorkspaceStore
                 if ($candidate->fixedStart !== null) {
                     $this->require($candidate->fixedStart->equalTo($startAt), 'fixed_time', "{$candidate->name} has a fixed time.");
                     $endAt = $candidate->fixedStart->addMinutes($candidate->typicalDurationMin);
+                }
+                // An event is over once its listed end has gone; with no end listed it stays (as Today shows it).
+                // Anything else can't be put at a time that has passed.
+                if ($candidate->type === 'event') {
+                    $this->require(! $candidate->endListed || $endAt->isFuture(), 'past', "{$candidate->name} is over.");
+                } else {
+                    $this->require($endAt->isFuture(), 'past', 'That time has passed.');
                 }
                 $this->require(app(PlanCatalogue::class)->available($candidate, Constraints::fromArray($plan['constraints']), $startAt, $endAt), 'outside_hours', $this->closedThen($candidate));
                 $slot = (new PlanSlot($candidate, $startAt, $endAt, 0))->toArray();

@@ -663,7 +663,7 @@ final class TodayModel {
     func startTrip(_ api: AppAPI, way: TodayPage.Way, replace: Bool = true, opened: (() -> Void)? = nil) async -> Bool {
         startProblem = nil
         let shown: TodayPage.Trip?? = way.legs.isEmpty ? nil
-            : .some(showStarting(TodayPage.Trip(to: page?.leave?.to ?? "", arriveTime: way.arriveTime, startTime: page?.leave?.start, legs: way.legs)))
+            : .some(showStarting(TodayPage.Trip(to: page?.leave?.to ?? "", arriveTime: way.arriveTime, startTime: page?.leave?.start, legs: way.legs, forPlan: true)))
         if shown != nil { opened?() }
         do throws(APIFailure) {
             let started = try await api.startTrip(way: way, latitude: place?.latitude, longitude: place?.longitude, replace: replace)
@@ -802,6 +802,10 @@ final class TodayModel {
             }
         }
         .sorted { ($0.minutes.first ?? 999) < ($1.minutes.first ?? 999) }
-        withAnimation(.snappy) { board = Board(stops: [Board.Stop(name: station.name, walkMinutes: station.walkMin ?? 0)], departures: rows) }
+        let live = station.timeBasis == .realtime && !station.isStale
+        withAnimation(.snappy) {
+            board = Board(stops: [Board.Stop(name: station.name, walkMinutes: station.walkMin ?? 0)], departures: rows,
+                          freshness: live ? nil : TravelModel.freshness(station))
+        }
     }
 }
