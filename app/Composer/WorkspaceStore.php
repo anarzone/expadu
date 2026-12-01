@@ -570,7 +570,10 @@ class WorkspaceStore
                 array_splice($slots, $index, 1);
                 break;
             case 'appointment':
-                $this->require(CarbonImmutable::parse("{$date} {$input['end']}", 'Europe/Berlin')->isFuture(), 'past', 'That time has passed.');
+                // Not over yet: it starts later, or it's on now (its end after its start, later today).
+                $from = CarbonImmutable::parse("{$date} {$input['start']}", 'Europe/Berlin');
+                $until = CarbonImmutable::parse("{$date} {$input['end']}", 'Europe/Berlin');
+                $this->require($from->isFuture() || ($until > $from && $until->isFuture()), 'past', 'That time has passed.');
                 $slots[] = $this->setTime(['id' => 'personal:'.Str::uuid(), 'type' => 'personal', 'name' => $input['name'], 'location' => $input['location'] ?? null, 'category' => 'appointment', 'swappable' => false, 'subtitle' => 'Personal plan', ...$this->placePoint($input['location'] ?? null, $input['lat'] ?? null, $input['lng'] ?? null)], $date, $input['start'], $input['end']);
                 $label = "Added {$input['name']}";
                 break;
@@ -596,7 +599,13 @@ class WorkspaceStore
                     $this->require($candidate->fixedStart->equalTo($startAt), 'fixed_time', "{$candidate->name} has a fixed time.");
                     $endAt = $candidate->fixedStart->addMinutes($candidate->typicalDurationMin);
                 }
-                $this->require($endAt->isFuture(), 'past', "{$candidate->name} is over.");
+                // An event is over once its listed end has gone; with no end listed it stays (as Today shows it).
+                // Anything else can't be put at a time that has passed.
+                if ($candidate->type === 'event') {
+                    $this->require(! $candidate->endListed || $endAt->isFuture(), 'past', "{$candidate->name} is over.");
+                } else {
+                    $this->require($endAt->isFuture(), 'past', 'That time has passed.');
+                }
                 $this->require(app(PlanCatalogue::class)->available($candidate, Constraints::fromArray($plan['constraints']), $startAt, $endAt), 'outside_hours', $this->closedThen($candidate));
                 $slot = (new PlanSlot($candidate, $startAt, $endAt, 0))->toArray();
                 if ($input['action'] === 'replace') {

@@ -872,7 +872,9 @@ struct AddPlanSheet: View {
     private func save() {
         saving = true
         let start = TodayPage.clock(at)
-        let end = TodayPage.clock(at.addingTimeInterval(TimeInterval((editing.flatMap(Self.length) ?? 60) * 60)))
+        // A plan stays within its day: one at 23:30 ends at 23:59, not 00:30 (which the day refuses).
+        let lastMinute = Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: at) ?? at
+        let end = TodayPage.clock(min(at.addingTimeInterval(TimeInterval((editing.flatMap(Self.length) ?? 60) * 60)), lastMinute))
         Task {
             let done: Bool
             if let editing {
