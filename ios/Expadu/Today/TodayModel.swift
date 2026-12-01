@@ -802,6 +802,10 @@ final class TodayModel {
             }
         }
         .sorted { ($0.minutes.first ?? 999) < ($1.minutes.first ?? 999) }
-        withAnimation(.snappy) { board = Board(stops: [Board.Stop(name: station.name, walkMinutes: station.walkMin ?? 0)], departures: rows) }
+        let live = station.timeBasis == .realtime && !station.isStale
+        withAnimation(.snappy) {
+            board = Board(stops: [Board.Stop(name: station.name, walkMinutes: station.walkMin ?? 0)], departures: rows,
+                          freshness: live ? nil : TravelModel.freshness(station))
+        }
     }
 }

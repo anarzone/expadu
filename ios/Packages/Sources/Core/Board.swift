@@ -48,10 +48,13 @@ public struct Board: Equatable, Sendable {
 
     public let stops: [Stop]
     public let departures: [Departure]
+    /// How fresh the times are when they aren't live ("Updated 20:16"); nil when live.
+    public let freshness: String?
 
-    public init(stops: [Stop], departures: [Departure]) {
+    public init(stops: [Stop], departures: [Departure], freshness: String? = nil) {
         self.stops = stops
         self.departures = departures
+        self.freshness = freshness
     }
 
     /// The board's name: the closest stop.

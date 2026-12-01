@@ -88,12 +88,7 @@ final class TravelModel {
         let basis: String = if unreached {
             "No signal · times from " + (station.observedAt.flatMap(Self.clock) ?? Self.clock(at: readAt))
         } else {
-            switch station.timeBasis {
-            case .realtime where !station.isStale: "Live times"
-            case .stale, .realtime: "Not live · last times " + (station.observedAt.flatMap(Self.clock) ?? "")
-            case .scheduled: "Scheduled · not live"
-            case .unavailable: "Times unavailable right now"
-            }
+            Self.freshness(station)
         }
         if line != nil || map { return basis }
         if picked == nil, placeRough { return "Location rough · tap the name to pick your stop" }
@@ -304,6 +299,17 @@ final class TravelModel {
             .replacingOccurrences(of: "str.", with: "strasse")
             .replacingOccurrences(of: "straße", with: "strasse")
             .filter { $0.isLetter || $0.isNumber }
+    }
+
+    /// How fresh a board's times are, in the same words on Travel, Today and Composer. Stale times are
+    /// the last live ones, delays and all, so they say when (QA, 1 Dec 2026: "Not live" sat over "3 min late").
+    static func freshness(_ station: Station) -> String {
+        switch station.timeBasis {
+        case .realtime where !station.isStale: "Live times"
+        case .stale, .realtime: station.observedAt.flatMap(clock).map { "Updated \($0)" } ?? "Not live"
+        case .scheduled: "Scheduled · not live"
+        case .unavailable: "Times unavailable right now"
+        }
     }
 
     static func clock(_ iso: String) -> String? {

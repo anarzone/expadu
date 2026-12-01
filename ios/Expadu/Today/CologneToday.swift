@@ -64,6 +64,11 @@ struct CologneToday: View {
                 if open {
                     VStack(spacing: 0) {
                         if let board = model.board {
+                            // Not live: when the times are from, as Travel's board says it.
+                            if let freshness = board.freshness {
+                                Text(freshness).font(.geist(13)).foregroundStyle(Palette.textSoft)
+                                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.top, 8)
+                            }
                             // Only what they can still reach on foot: a train leaving now 14 min away is no use.
                             let reachable = board.departures.filter { row in
                                 let walk = board.stops.first { $0.name == row.stop }?.walkMinutes ?? 0

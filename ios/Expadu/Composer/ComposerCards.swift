@@ -227,7 +227,7 @@ private struct DeparturesCard: View {
     }
 
     private var basis: String {
-        if let live { return live.timeBasis == .realtime && !live.isStale ? "Live" : live.timeBasis == .scheduled ? "Timetable" : "Not live" }
+        if let live { return live.timeBasis == .realtime && !live.isStale ? "Live" : live.timeBasis == .scheduled ? "Timetable" : TravelModel.freshness(live) }
         return station.timeBasis == "realtime" ? "Live" : station.timeBasis == "scheduled" ? "Timetable" : ""
     }
 
