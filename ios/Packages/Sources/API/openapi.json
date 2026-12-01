@@ -14343,6 +14343,12 @@
                             "status": {
                                 "type": "string"
                             },
+                            "reason": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
                             "leave_time": {
                                 "type": [
                                     "string",

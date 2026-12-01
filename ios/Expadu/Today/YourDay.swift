@@ -283,6 +283,15 @@ struct Stop: View {
                 // The same Leave row as the Travel board; Leave at opens over the page.
                 LeaveRow(leave: leave) { planner.leaveOpen = true }.padding(.horizontal, -12).padding(.top, 4)
                     .transition(.opacity)
+            } else if page.trip == nil, let leave = page.leave, forThis, let cantGo = leave.cantGo {
+                // No way in time: said, never a card that quietly isn't there (QA, 1 Dec 2026).
+                Label { Text(cantGo).font(.geist(14, .medium)) } icon: { Image(systemName: "exclamationmark.triangle").font(.system(size: 13)) }
+                    .foregroundStyle(Palette.conflictText)
+                    .padding(.horizontal, 12).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.noticeBackground, in: .rect(cornerRadius: 14))
+                    .padding(.top, 8)
+                    .transition(.opacity)
             }
         }
         .foregroundStyle(Palette.text)

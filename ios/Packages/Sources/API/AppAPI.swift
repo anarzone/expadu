@@ -1432,6 +1432,7 @@ public struct AppAPI: Sendable {
             )
             page.revision = today.revision
             page.leave?.planId = today.leave?.planId
+            page.leave?.reason = today.leave?.reason
             page.leave?.ways = today.leave?.ways.enumerated().map { index, way in
                 var mapped = TodayPage.Way(id: index, leaveTime: way.leaveTime, arriveTime: way.arriveTime, spareMinutes: way.spareMin, status: way.status, mode: way.mode,
                                            lines: way.lines.map { .init(line: $0.line, color: $0.color) }, departs: way.departs, from: way.from,

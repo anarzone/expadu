@@ -3339,6 +3339,8 @@ extension Components {
                 public var startTime: Swift.String?
                 /// - Remark: Generated from `#/components/schemas/TodayResource/leave/status`.
                 public var status: Swift.String
+                /// - Remark: Generated from `#/components/schemas/TodayResource/leave/reason`.
+                public var reason: Swift.String?
                 /// - Remark: Generated from `#/components/schemas/TodayResource/leave/leave_time`.
                 public var leaveTime: Swift.String?
                 /// - Remark: Generated from `#/components/schemas/TodayResource/leave/leave_in_min`.
@@ -3687,6 +3689,7 @@ extension Components {
                 ///   - to:
                 ///   - startTime:
                 ///   - status:
+                ///   - reason:
                 ///   - leaveTime:
                 ///   - leaveInMin:
                 ///   - arriveTime:
@@ -3704,6 +3707,7 @@ extension Components {
                     to: Swift.String,
                     startTime: Swift.String? = nil,
                     status: Swift.String,
+                    reason: Swift.String? = nil,
                     leaveTime: Swift.String? = nil,
                     leaveInMin: Swift.Int? = nil,
                     arriveTime: Swift.String? = nil,
@@ -3721,6 +3725,7 @@ extension Components {
                     self.to = to
                     self.startTime = startTime
                     self.status = status
+                    self.reason = reason
                     self.leaveTime = leaveTime
                     self.leaveInMin = leaveInMin
                     self.arriveTime = arriveTime
@@ -3739,6 +3744,7 @@ extension Components {
                     case to
                     case startTime = "start_time"
                     case status
+                    case reason
                     case leaveTime = "leave_time"
                     case leaveInMin = "leave_in_min"
                     case arriveTime = "arrive_time"

@@ -194,6 +194,19 @@ public struct TodayPage: Equatable, Sendable {
         public var ways: [Way] = []
         /// The plan it's for.
         public var planId: String?
+        /// Why there's no leave time ("no_connection_in_time", "no_route", "routing_unavailable", ...).
+        public var reason: String?
+
+        /// What the plan says when no way gets there in time, or none could be worked out; nil otherwise.
+        public var cantGo: String? {
+            guard !isKnown else { return nil }
+            switch reason {
+            case "no_connection_in_time", "no_route":
+                return start.map { "No tram or bus gets you there by \($0) from here." } ?? "No tram or bus gets you there from here."
+            case "routing_unavailable": return "The way there couldn’t be checked just now."
+            default: return nil
+            }
+        }
 
         public init(to: String, start: String?, status: String, leaveTime: String?, leaveInMinutes: Int?, arriveTime: String?, spareMinutes: Int?, line: String?, color: String?, departs: String?, from: String?, walkMinutes: Int? = nil, transfers: Int? = nil, live: Bool) {
             self.to = to
