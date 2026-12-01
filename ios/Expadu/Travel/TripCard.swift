@@ -55,7 +55,6 @@ struct TripCard: View {
     @Environment(TodayModel.self) private var today
     @Environment(TripPlanner.self) private var planner
     @AppStorage("speakTurns") private var speak = false
-    @State private var askEnd = false
     @State private var picked: Int?
     @State private var swipedLeft = true
     @State private var drag: CGFloat = 0
@@ -63,7 +62,13 @@ struct TripCard: View {
 
     private func open() { planner.showTrip = true }
     private func map() { planner.tripOpens = .map; planner.showTrip = true }
-    private func end() { askEnd = true }
+    /// Ends at once; the card's note says so with Undo.
+    private func end() {
+        Task {
+            await today.endTrip(session.api, arrived: false)
+            planner.stopFollowing()
+        }
+    }
 
     /// The routes from where the phone is now to the same place, over the trip screen, to pick one.
     private func replan() {
@@ -87,15 +92,6 @@ struct TripCard: View {
         TimelineView(.periodic(from: .now, by: 15)) { timeline in
             card(trip.live(at: timeline.date, picked: picked, here: planner.follower.here), at: timeline.date)
         }
-        .alert("End this trip?", isPresented: $askEnd) {
-            Button("Keep", role: .cancel) {}
-            Button("End trip", role: .destructive) {
-                Task {
-                    await today.endTrip(session.api, arrived: false)
-                    planner.stopFollowing()
-                }
-            }
-        } message: { Text(trip.endWords) }
     }
 
     private func card(_ live: TodayPage.Live, at date: Date) -> some View {

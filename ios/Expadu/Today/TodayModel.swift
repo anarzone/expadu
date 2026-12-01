@@ -153,6 +153,8 @@ final class TodayModel {
         if let candidate { added.insert(candidate) }
         do throws(APIFailure) {
             let done = try await api.changeDay(revision: page.revision, action: action, id: id, date: date, candidate: candidate, name: name, start: start, end: end, location: location)
+            // Taken out of the day: its idea's tick goes too (QA, 1 Dec 2026: it stayed after Remove).
+            if action == "remove", let id { added = added.filter { Self.slot($0) != Self.slot(id) } }
             say(Note(text: done.label ?? "Done", symbol: symbol, undo: done.undoable ? done.id.map { .change($0) } : nil))
             await load(api, quietly: true)
         } catch {
@@ -204,6 +206,19 @@ final class TodayModel {
 
     /// Add to my day from What's on: the same add Today's own button sends.
     func isAdded(_ candidate: String) -> Bool { added.contains(candidate) }
+
+    /// On that day's plan already, by the server's day, not only by a tap this time (QA, 1 Dec 2026: an
+    /// event added earlier showed + again, and adding it said "already in your plan").
+    func inPlan(_ candidate: String, title: String, date: String) -> Bool {
+        if added.contains(candidate) { return true }
+        guard let page else { return false }
+        if date == page.date { return page.plans.contains { Self.slot($0.id) == Self.slot(candidate) } }
+        if date == page.tomorrowDate { return page.tomorrow.contains { $0.title == title } }
+        return false
+    }
+
+    /// "event:1514" for "event:1514:1796151600": the plan slot an idea became.
+    static func slot(_ id: String) -> String { id.split(separator: ":").prefix(2).joined(separator: ":") }
 
     /// A save made in What's on shows on Today's own idea too.
     func markSaved(_ candidate: String, saved: Bool) {
@@ -719,8 +734,10 @@ final class TodayModel {
     func endTrip(_ api: AppAPI, arrived: Bool) async {
         withAnimation(.spring(duration: 0.45, bounce: 0.25)) { finishing = arrived }
         let shown = Date.now
+        let forPlan = page?.trip?.forPlan ?? false
+        let undo: String?
         do throws(APIFailure) {
-            try await api.endTrip()
+            undo = try await api.endTrip()
             TripActivity.shared.end()
         } catch {
             withAnimation(.easeOut(duration: 0.25)) { finishing = nil }
@@ -733,13 +750,17 @@ final class TodayModel {
         await load(api, quietly: true, animated: Motion.ios(0.5))
         // Cleared only once the card is gone, so it leaves still showing the finish.
         Task { try? await Task.sleep(for: .seconds(0.7)); finishing = nil }
-        let text = arrived ? "You made it." : page?.leave?.leaveTime.map { "Trip ended. Your leave time of \($0) still stands." } ?? "Trip ended."
+        // Only a trip started for a plan leaves something on the day (QA, 1 Dec 2026: "the trip stays on
+        // your day" was said of every trip). Ended at once, with Undo.
+        let text = arrived ? "You made it." : page?.leave?.leaveTime.map { "Trip ended. Your leave time of \($0) still stands." }
+            ?? (forPlan ? "Trip ended. Your plan stays on your day." : "Trip ended.")
+        let back: Note.Undo? = arrived ? nil : undo.map { .trip($0) }
         // In the Leave card when there is one; otherwise the line over the bar.
         if page?.leave?.isKnown == true {
             cardFlips += 1
-            sayInCard(Note(text: text, symbol: "checkmark"))
+            sayInCard(Note(text: text, symbol: "checkmark", undo: back))
         } else {
-            say(Note(text: text, symbol: "checkmark"))
+            say(Note(text: text, symbol: "checkmark", undo: back))
         }
     }
 

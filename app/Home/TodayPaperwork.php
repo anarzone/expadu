@@ -22,7 +22,7 @@ final class TodayPaperwork
 
     public function __construct(private AccountHolderPlan $plans, private PlanAttention $attention) {}
 
-    /** @return array{strip: array<string, mixed>|null, processes: array<int, array<string, mixed>>, focus: array<string, mixed>|null}|null */
+    /** @return array{strip: array<string, mixed>|null, processes: array<int, array<string, mixed>>, focus: array<string, mixed>|null, question: bool}|null */
     public function for(User $user): ?array
     {
         try {
@@ -57,6 +57,8 @@ final class TodayPaperwork
                 'documents' => $this->documents($processes[$next['process_id'] ?? 0] ?? null),
                 'link' => ['process' => $next['occurrence_key'] ?? null, 'step' => $next['id'] ?? null],
             ],
+            // A question waiting for them, as Paperwork's "Needs you" counts it.
+            'question' => ($plan['overview']['question'] ?? null) !== null,
         ];
     }
 

@@ -283,6 +283,15 @@ struct Stop: View {
                 // The same Leave row as the Travel board; Leave at opens over the page.
                 LeaveRow(leave: leave) { planner.leaveOpen = true }.padding(.horizontal, -12).padding(.top, 4)
                     .transition(.opacity)
+            } else if page.trip == nil, let leave = page.leave, forThis, let cantGo = leave.cantGo {
+                // No way in time: said, never a card that quietly isn't there (QA, 1 Dec 2026).
+                Label { Text(cantGo).font(.geist(14, .medium)) } icon: { Image(systemName: "exclamationmark.triangle").font(.system(size: 13)) }
+                    .foregroundStyle(Palette.conflictText)
+                    .padding(.horizontal, 12).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.noticeBackground, in: .rect(cornerRadius: 14))
+                    .padding(.top, 8)
+                    .transition(.opacity)
             }
         }
         .foregroundStyle(Palette.text)
@@ -752,6 +761,8 @@ struct AddPlanSheet: View {
     @State private var place = ""
     @State private var at = Calendar.current.date(bySettingHour: 16, minute: 0, second: 0, of: .now) ?? .now
     @State private var picking = false
+    /// Places as they type Where?, Travel's own (QA, 1 Dec 2026: the field offered nothing).
+    @State private var places: [TripSuggestion] = []
     /// Whether the plan is for today (Add a plan can be for another day too).
     private var forToday: Bool { date == AddPlanSheet.day.string(from: .now) }
     /// A new plan for today can't start before now (QA, 1 Dec 2026: 16:00 was accepted at 20:12).
@@ -781,6 +792,31 @@ struct AddPlanSheet: View {
             }
             field("Where? Optional") {
                 TextField("A place or address", text: $place).focused($focus, equals: .place).submitLabel(.done)
+            }
+            if focus == .place, !places.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(places.prefix(4)) { hit in
+                        Button {
+                            place = hit.name
+                            places = []
+                            focus = nil
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "mappin").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.textSoft).frame(width: 20)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(hit.name).font(.geist(15, .medium)).foregroundStyle(Palette.text).lineLimit(1)
+                                    if let area = hit.area { Text(area).font(.geist(12.5)).foregroundStyle(Palette.textSoft).lineLimit(1) }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 12).frame(minHeight: 46).contentShape(.rect)
+                        }
+                        .buttonStyle(PressStyle())
+                    }
+                }
+                .background(Palette.surface, in: .rect(cornerRadius: 14))
+                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.border) }
+                .transition(.opacity)
             }
             Button { focus = nil; withAnimation(Motion.ios(0.35)) { picking.toggle() } } label: {
                 field("At") { Text(TodayPage.clock(at)).monospacedDigit().frame(maxWidth: .infinity, alignment: .leading) }
@@ -812,7 +848,14 @@ struct AddPlanSheet: View {
         }
         .padding(20)
         .background(Palette.canvas)
-        .presentationDetents(picking ? [.large] : [.height(430)])
+        .task(id: place) {
+            let words = place.trimmingCharacters(in: .whitespaces)
+            guard focus == .place, words.count >= 2 else { places = []; return }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, let hits = try? await session.api.tripSuggestions(words, role: "destination") else { return }
+            withAnimation(.snappy) { places = hits.filter { $0.name != words } }
+        }
+        .presentationDetents(picking || !places.isEmpty ? [.large] : [.height(430)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Palette.canvas)
         .onAppear {
@@ -910,8 +953,17 @@ struct AddButton: View {
     @Environment(TodayModel.self) private var model
 
     var body: some View {
-        let added = model.added.contains(candidate)
-        Button { Task { await model.change(session.api, action: "add", date: date, candidate: candidate, symbol: "calendar.badge.plus") } } label: {
+        let added = model.inPlan(candidate, title: title, date: date)
+        // Tapped again, it comes out of the plan, with Undo (QA, 1 Dec 2026: the tick did nothing).
+        Button {
+            Task {
+                if added {
+                    await model.change(session.api, action: "remove", id: candidate, date: date, symbol: "minus.circle")
+                } else {
+                    await model.change(session.api, action: "add", date: date, candidate: candidate, symbol: "calendar.badge.plus")
+                }
+            }
+        } label: {
             Image(systemName: added ? "checkmark" : "plus")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(added ? Motion.green : Palette.action)
@@ -919,8 +971,8 @@ struct AddButton: View {
         }
         .buttonStyle(IconTileStyle(fill: Palette.surface, tint: Motion.green.opacity(added ? 0.14 : 0), size: 38))
         .animation(.easeInOut(duration: 0.35), value: added)
-        .disabled(added || candidate.isEmpty)
-        .accessibilityLabel(added ? "\(title) is in your plan" : "Add \(title) to your plan")
+        .disabled(candidate.isEmpty)
+        .accessibilityLabel(added ? "Take \(title) out of your plan" : "Add \(title) to your plan")
         .sensoryFeedback(.success, trigger: added)
     }
 }

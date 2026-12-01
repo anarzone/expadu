@@ -523,6 +523,11 @@ class WorkspaceStore
         }
         $slots = $plan['slots'];
         $index = isset($input['id']) ? collect($slots)->search(fn ($slot) => $slot['id'] === $input['id']) : false;
+        // An event by the id it was added with ("event:1514:1796151600") is the same slot as its one-off id ("event:1514"):
+        // Today's tick takes it back out by the id it put in.
+        if ($index === false && isset($input['id']) && preg_match('/^(event:\d+):\d+$/D', $input['id'], $m) === 1) {
+            $index = collect($slots)->search(fn ($slot) => $slot['id'] === $m[1]);
+        }
         if (in_array($input['action'], ['edit', 'remove', 'replace'])) {
             $this->require($index !== false, 'not_in_plan', 'That activity is no longer in this plan.');
         }
@@ -897,7 +902,11 @@ class WorkspaceStore
                 }
             }
         }
-        throw new WorkspaceRefusal('no_free_time', "There’s no free time for {$candidate->name} that day. Move something or choose another day.");
+        // An empty day has room; what's missing is time left, or hours it's open (QA, 1 Dec 2026: "no free
+        // time" at 20:10 on an empty day).
+        throw new WorkspaceRefusal('no_free_time', $slots === []
+            ? ($day->isSameDay($now) ? "Not enough of today is left for {$candidate->name}. Try another day." : "{$candidate->name} doesn’t fit that day. Try another day.")
+            : "There’s no free time for {$candidate->name} that day. Move something or choose another day.");
     }
 
     private function setTime(array $slot, string $date, string $start, string $end): array

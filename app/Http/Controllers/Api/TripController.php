@@ -178,8 +178,19 @@ class TripController extends Controller
     /** End the active trip (arrived, or abandoned). */
     public function end(Request $request): JsonResponse
     {
-        ActiveTrip::query()->where('user_id', $request->user()->id)->delete();
+        // Ended at once, kept for half an hour for Undo, as a replaced trip is (no "End this trip?" first,
+        // QA 1 Dec 2026). Undo puts it back through undo() like a replace.
+        $running = ActiveTrip::query()->where('user_id', $request->user()->id)->first();
+        if ($running === null) {
+            return response()->json(['ended' => true]);
+        }
+        $undo = (string) Str::uuid();
+        Cache::put($this->undoKey($request->user(), $undo), [
+            'journey' => $running->journey, 'destination' => $running->destination, 'origin' => $running->origin,
+            'target' => $running->target, 'started_at' => $running->started_at?->toIso8601String(),
+        ], now()->addMinutes(self::UNDO_MINUTES));
+        $running->delete();
 
-        return response()->json(['ended' => true]);
+        return response()->json(['ended' => true, 'undo' => $undo]);
     }
 }

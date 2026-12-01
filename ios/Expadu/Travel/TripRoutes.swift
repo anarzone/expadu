@@ -753,8 +753,10 @@ private struct LoadingCard: View {
     let step: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    // The ticks come on a clock, not from the answer: "live" would be claimed even when the times are the
+    // timetable's (QA, 1 Dec 2026), so the step says only what is always true.
     private static let checks = [("Looking for the ways there", "Found the ways there"),
-                                 ("Checking live times", "Checked live times"),
+                                 ("Checking the times now", "Checked the times now"),
                                  ("Checking KVB notices and the weather", "Checked KVB notices and the weather")]
 
     var body: some View {

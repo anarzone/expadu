@@ -329,14 +329,13 @@ public struct AppAPI: Sendable {
     }
 
     /// I'm there: the trip ends.
-    public func endTrip() async throws(APIFailure) {
-        let output = try await calling { try await client.todayTrip_end() }
-        switch output {
-        case .ok: return
-        case .unauthorized: throw .signedOut
-        case let .undocumented(status, _): throw failure(status)
-        default: throw .unreachable
-        }
+    /// Ends the trip at once; what comes back puts it back (Undo), nil when none was running.
+    @discardableResult
+    public func endTrip() async throws(APIFailure) -> String? {
+        let reply = try await composer("DELETE", "today/trip")
+        if reply.status == 401 { throw .signedOut }
+        guard (200..<300).contains(reply.status) else { throw failure(reply.status) }
+        return (try? JSONSerialization.jsonObject(with: reply.data) as? [String: Any])?["undo"] as? String
     }
 
     /// Use this: the plan keeps that way. Returns what Undo sends.
@@ -1433,6 +1432,7 @@ public struct AppAPI: Sendable {
             )
             page.revision = today.revision
             page.leave?.planId = today.leave?.planId
+            page.leave?.reason = today.leave?.reason
             page.leave?.ways = today.leave?.ways.enumerated().map { index, way in
                 var mapped = TodayPage.Way(id: index, leaveTime: way.leaveTime, arriveTime: way.arriveTime, spareMinutes: way.spareMin, status: way.status, mode: way.mode,
                                            lines: way.lines.map { .init(line: $0.line, color: $0.color) }, departs: way.departs, from: way.from,
@@ -1462,6 +1462,7 @@ public struct AppAPI: Sendable {
             page.welcome = today.welcome
             page.personalised = today.personalised
             page.paperworkStatus = today.paperworkStatus.rawValue
+            page.paperworkQuestion = today.paperworkQuestion ?? false
             page.rankPaused = today.rankPaused.map {
                 TodayPage.RankPause(notice: $0.notice, changes: $0.changes, modelChanged: $0.modelChanged, noticeVersion: $0.noticeVersion, providerVersion: $0.providerVersion)
             }

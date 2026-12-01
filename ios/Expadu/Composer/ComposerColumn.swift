@@ -498,7 +498,7 @@ nonisolated private enum PosterPrint {
         let ctaFont = font("Geist-Bold", 14), cta = poster.cta + "  →"
         let ctaWidth = size(cta, ctaFont).width + 30
         g.setFillColor(ink.cgColor)
-        g.addPath(UIBezierPath(roundedRect: CGRect(x: 22, y: y - 40, width: ctaWidth, height: 40), cornerRadius: 20).cgPath)
+        g.addPath(UIBezierPath(roundedRect: CGRect(x: 22, y: y - 40, width: ctaWidth, height: 40), cornerRadius: 12).cgPath)
         g.fillPath()
         text(cta, ctaFont, paper, x: 37, baseline: y - 15)
         y -= 54
