@@ -1462,6 +1462,7 @@ public struct AppAPI: Sendable {
             page.welcome = today.welcome
             page.personalised = today.personalised
             page.paperworkStatus = today.paperworkStatus.rawValue
+            page.paperworkQuestion = today.paperworkQuestion ?? false
             page.rankPaused = today.rankPaused.map {
                 TodayPage.RankPause(notice: $0.notice, changes: $0.changes, modelChanged: $0.modelChanged, noticeVersion: $0.noticeVersion, providerVersion: $0.providerVersion)
             }

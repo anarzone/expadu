@@ -67,6 +67,8 @@ struct WhatsOnSheet: View {
         }
         .animation(.spring(duration: 0.45, bounce: 0.2), value: saveRefusal)
         .flexibleSheet()
+        // With a listing open, a drag down goes back to the list (EventDetail), not the sheet away.
+        .interactiveDismissDisabled(!path.isEmpty)
         .presentationBackground(Palette.canvas)
         .task(id: date) { await load() }
         .onChange(of: searching) { _, on in if on { withAnimation(Motion.ios(0.44)) { finding = true } } }

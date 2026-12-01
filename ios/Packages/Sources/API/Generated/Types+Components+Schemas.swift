@@ -4444,6 +4444,8 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TodayResource/paperwork_status`.
             public var paperworkStatus: Components.Schemas.TodayResource.PaperworkStatusPayload
+            /// - Remark: Generated from `#/components/schemas/TodayResource/paperwork_question`.
+            public var paperworkQuestion: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/TodayResource/continuation`.
             public struct ContinuationPayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/TodayResource/continuation/kind`.
@@ -4706,6 +4708,7 @@ extension Components {
             ///   - free:
             ///   - paperwork:
             ///   - paperworkStatus: Why the Paperwork card says what it says: next (a step to do), clear (a record, nothing to do now), paused (processing stopped), unconfirmed (email still to confirm), none (no record yet).
+            ///   - paperworkQuestion:
             ///   - continuation:
             ///   - saved:
             ///   - comingUp:
@@ -4730,6 +4733,7 @@ extension Components {
                 free: Components.Schemas.TodayResource.FreePayload? = nil,
                 paperwork: Components.Schemas.TodayResource.PaperworkPayload? = nil,
                 paperworkStatus: Components.Schemas.TodayResource.PaperworkStatusPayload,
+                paperworkQuestion: Swift.Bool? = nil,
                 continuation: Components.Schemas.TodayResource.ContinuationPayload? = nil,
                 saved: Components.Schemas.TodayResource.SavedPayload? = nil,
                 comingUp: Components.Schemas.TodayResource.ComingUpPayload
@@ -4754,6 +4758,7 @@ extension Components {
                 self.free = free
                 self.paperwork = paperwork
                 self.paperworkStatus = paperworkStatus
+                self.paperworkQuestion = paperworkQuestion
                 self.continuation = continuation
                 self.saved = saved
                 self.comingUp = comingUp
@@ -4779,6 +4784,7 @@ extension Components {
                 case free
                 case paperwork
                 case paperworkStatus = "paperwork_status"
+                case paperworkQuestion = "paperwork_question"
                 case continuation
                 case saved
                 case comingUp = "coming_up"

@@ -113,6 +113,10 @@ class TodayResource extends JsonResource
             ] : null,
             /** Why the Paperwork card says what it says: next (a step to do), clear (a record, nothing to do now), paused (processing stopped), unconfirmed (email still to confirm), none (no record yet). */
             'paperwork_status' => $this->paperworkStatus($request, $paperwork),
+            // A question waiting for them, as Paperwork's "Needs you" counts it: Today said "Nothing to do
+            // right now" beside it (QA, 1 Dec 2026). Its own field, so older apps read the status as before.
+            /** @var bool|null */
+            'paperwork_question' => ($paperwork['question'] ?? false) === true,
             /** @var array{kind: string, title: string, last_at: string|null}|null */
             'continuation' => $this->resource['continuation'] ?? null,
             /** @var array{count: int, items: array<int, array{type: string, id: int, candidate: string, title: string, date: string|null, place: string|null, label: string|null, area: string|null}>}|null */

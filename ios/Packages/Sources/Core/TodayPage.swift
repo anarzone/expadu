@@ -1131,6 +1131,8 @@ public struct TodayPage: Equatable, Sendable {
     public let paperwork: Paperwork?
     /// next, clear, paused, unconfirmed or none: what the Paperwork card says when there's no next step.
     public var paperworkStatus = "none"
+    /// A question waiting in Paperwork (its "Needs you").
+    public var paperworkQuestion = false
     public let continuation: Continuation?
     public let saved: Saved?
     public let tomorrowDate: String?
@@ -1172,7 +1174,11 @@ public struct TodayPage: Equatable, Sendable {
 
     /// The ideas' heading: "Ideas for this evening".
     public var ideasTitle: String {
-        "Ideas for \(ideasWhen == "Today" ? "today" : ideasWhen == "Tomorrow" ? "tomorrow" : ideasWhen.lowercased())"
+        let when = ideasWhen == "Today" ? "today" : ideasWhen == "Tomorrow" ? "tomorrow" : ideasWhen.lowercased()
+        // Tomorrow's in among tonight's are said in the heading too (QA, 1 Dec 2026: "Ideas for this evening"
+        // listed tomorrow's 10:00 market).
+        let mixed = ideasPart != "tomorrow" && ideas.contains(where: \.tomorrow) && ideas.contains(where: { !$0.tomorrow })
+        return "Ideas for \(when)" + (mixed ? " and tomorrow" : "")
     }
 
     /// The chip under the greeting: "This evening".

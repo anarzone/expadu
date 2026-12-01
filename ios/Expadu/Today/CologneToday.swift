@@ -126,7 +126,9 @@ struct WeatherRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(weather.summary ?? weather.condition).font(.geist(15, .semibold))
                     if let cycling = weather.cycling {
-                        Text(cycling).font(.geist(12.5, .medium)).foregroundStyle(Palette.textSoft).lineLimit(1)
+                        // Says what it's about: "Good until 05:00" alone read as the weather (QA, 1 Dec 2026).
+                        Text(cycling.lowercased().hasPrefix("cycl") || cycling.lowercased().hasPrefix("bike") ? cycling : "Cycling: " + cycling.prefix(1).lowercased() + cycling.dropFirst())
+                            .font(.geist(12.5, .medium)).foregroundStyle(Palette.textSoft).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
@@ -158,6 +160,8 @@ struct WeatherRow: View {
 struct PaperworkCard: View {
     let paperwork: TodayPage.Paperwork?
     var status = "none"
+    /// A question waiting in Paperwork.
+    var question = false
     @Environment(\.shell) private var shell
 
     var body: some View {
@@ -186,6 +190,7 @@ struct PaperworkCard: View {
                         } else {
                             // What the record really says: "Get started" only with no record at all.
                             let words: (String, String, String) = switch status {
+                            case "clear" where question: ("YOUR PAPERWORK", "A question for you", "One answer brings up what applies to you.")
                             case "clear": ("YOUR PAPERWORK", "Nothing to do right now", "Your tasks and documents are in Paperwork.")
                             case "paused": ("YOUR PAPERWORK", "Paperwork is paused", "You stopped Paperwork from using your record. Open Paperwork to turn it back on.")
                             case "unconfirmed": ("YOUR PAPERWORK", "Confirm your email first", "Paperwork opens your record once your email address is confirmed.")
@@ -369,7 +374,7 @@ struct DepartureLine: View {
                 LineBadge(line: departure.line, color: departure.color, height: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(departure.direction).font(.geist(15.5, .semibold)).foregroundStyle(Palette.text).lineLimit(1)
-                    Text(catchWords).font(.geist(12.5)).foregroundStyle(Palette.textSoft).lineLimit(1)
+                    Text(catchWords).font(.geist(12.5)).foregroundStyle(Palette.textSoft).lineLimit(1).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 6)
                 VStack(alignment: .trailing, spacing: 0) {
@@ -400,7 +405,8 @@ struct DepartureLine: View {
         if let next = departure.minutes.first, next >= walk {
             return "\(departure.stop) · " + (next - walk == 0 ? "leave now" : "leave in \(next - walk) min")
         }
-        if let later = departure.minutes.first(where: { $0 >= walk }) { return "\(departure.stop) · catch the one in \(later) min" }
+        // Short enough for its line: "catch the one in 14 min" ran out of room (QA, 1 Dec 2026).
+        if let later = departure.minutes.first(where: { $0 >= walk }) { return "\(departure.stop) · next in \(later) min" }
         return "\(departure.stop) · \(walk) min walk"
     }
 

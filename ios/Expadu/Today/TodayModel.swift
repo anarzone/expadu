@@ -153,6 +153,8 @@ final class TodayModel {
         if let candidate { added.insert(candidate) }
         do throws(APIFailure) {
             let done = try await api.changeDay(revision: page.revision, action: action, id: id, date: date, candidate: candidate, name: name, start: start, end: end, location: location)
+            // Taken out of the day: its idea's tick goes too (QA, 1 Dec 2026: it stayed after Remove).
+            if action == "remove", let id { added = added.filter { Self.slot($0) != Self.slot(id) } }
             say(Note(text: done.label ?? "Done", symbol: symbol, undo: done.undoable ? done.id.map { .change($0) } : nil))
             await load(api, quietly: true)
         } catch {
@@ -204,6 +206,19 @@ final class TodayModel {
 
     /// Add to my day from What's on: the same add Today's own button sends.
     func isAdded(_ candidate: String) -> Bool { added.contains(candidate) }
+
+    /// On that day's plan already, by the server's day, not only by a tap this time (QA, 1 Dec 2026: an
+    /// event added earlier showed + again, and adding it said "already in your plan").
+    func inPlan(_ candidate: String, title: String, date: String) -> Bool {
+        if added.contains(candidate) { return true }
+        guard let page else { return false }
+        if date == page.date { return page.plans.contains { Self.slot($0.id) == Self.slot(candidate) } }
+        if date == page.tomorrowDate { return page.tomorrow.contains { $0.title == title } }
+        return false
+    }
+
+    /// "event:1514" for "event:1514:1796151600": the plan slot an idea became.
+    static func slot(_ id: String) -> String { id.split(separator: ":").prefix(2).joined(separator: ":") }
 
     /// A save made in What's on shows on Today's own idea too.
     func markSaved(_ candidate: String, saved: Bool) {

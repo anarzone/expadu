@@ -15250,6 +15250,12 @@
                             "next"
                         ]
                     },
+                    "paperwork_question": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ]
+                    },
                     "continuation": {
                         "type": [
                             "object",
@@ -15454,6 +15460,7 @@
                     "free",
                     "paperwork",
                     "paperwork_status",
+                    "paperwork_question",
                     "continuation",
                     "saved",
                     "coming_up"
