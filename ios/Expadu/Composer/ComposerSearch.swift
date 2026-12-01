@@ -8,6 +8,8 @@ import SwiftUI
 struct ComposerSearch: View {
     /// Where the title sits, as the drawer's does.
     let top: CGFloat
+    /// The field's distance from the bottom: on the keyboard's edge while typing.
+    let bottom: CGFloat
     let close: () -> Void
     let opened: () -> Void
     let ask: (String) -> Void
@@ -98,7 +100,7 @@ struct ComposerSearch: View {
             }
             .padding(.horizontal, 16).frame(height: 52)
             .glassEffect(.regular, in: .rect(cornerRadius: 18, style: .continuous))
-            .padding(.horizontal, 14).padding(.bottom, 8)
+            .padding(.horizontal, 14).padding(.bottom, bottom)
         }
         .background(Color(light: 0xEFE8DA, dark: 0x12141F).ignoresSafeArea())
         // The keyboard once the cover has slid in: focus asked for mid-slide is dropped.

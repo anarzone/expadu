@@ -204,6 +204,7 @@ private struct FlowChips: View {
             }
             .padding(.vertical, 2)
         }
+        .sideways()
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
     }

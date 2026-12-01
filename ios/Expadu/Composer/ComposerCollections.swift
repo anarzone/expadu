@@ -138,6 +138,7 @@ private struct WeekStrip: View {
             }
         }
         // Dragged sideways: the week goes with the finger, then the next week (or springs back).
+        .sideways()
         .offset(x: drag)
         .opacity(1 - min(0.5, abs(drag) / 400))
         .gesture(

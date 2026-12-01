@@ -413,6 +413,7 @@ private struct EventsCard: View {
                 }
                 .padding(.vertical, 8).padding(.horizontal, 2)
             }
+            .sideways()
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
             Text("These come from the City of Cologne’s listings. Adding one doesn’t book it.").font(.geist(12.5)).foregroundStyle(Palette.textSoft)
