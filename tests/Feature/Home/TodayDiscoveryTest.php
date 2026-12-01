@@ -74,6 +74,17 @@ test('what starts still ahead comes first, tomorrow\'s join when few are left, a
         ->and($result['part'])->toBe('tomorrow');
 });
 
+test('with nothing left to start today, what is still on tonight comes before tomorrow\'s', function () {
+    $user = User::factory()->create(['veedel' => 'Ehrenfeld']);
+    discoveryEvent('Tomorrow', '2026-10-27 10:00');
+    discoveryEvent('Market on until eleven', '2026-10-26 11:00', end: '2026-10-26 23:00');
+
+    $result = app(TodayDiscovery::class)->for($user, CarbonImmutable::parse('2026-10-26 20:10', 'Europe/Berlin'));
+
+    expect(collect($result['events'])->pluck('title')->all())->toBe(['Market on until eleven', 'Tomorrow'])
+        ->and($result['part'])->toBe('evening');
+});
+
 test('with no plan to go by, places open now near the Veedel, named for it', function () {
     $user = User::factory()->create(['veedel' => 'Ehrenfeld']);
     Spot::factory()->create([
