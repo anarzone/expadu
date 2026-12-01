@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Services\KvbApiService;
 use App\Services\KvbLineColors;
 use App\Transit\Polyline;
 
@@ -167,12 +168,14 @@ final class AppJourney
     public static function stopsOnTheWay(array $leg): array
     {
         $stops = [];
+        $signs = null;
         foreach ($leg['intermediate_stops'] ?? [] as $stop) {
             if (! is_array($stop)) {
                 continue;
             }
+            $signs ??= self::signs();
             $stops[] = [
-                'name' => self::short($stop['name'] ?? null),
+                'name' => self::sign($signs, self::short($stop['name'] ?? null), $stop['lat'] ?? null, $stop['lng'] ?? null),
                 'time' => (string) ($stop['arrive_time'] ?? ''),
                 'lat' => isset($stop['lat']) ? (float) $stop['lat'] : null,
                 'lng' => isset($stop['lng']) ? (float) $stop['lng'] : null,
@@ -180,6 +183,40 @@ final class AppJourney
         }
 
         return $stops;
+    }
+
+    /** @return list<array{name: string, lat: float, lng: float}> KVB's stops as their signs say them */
+    private static function signs(): array
+    {
+        try {
+            return array_values(array_map(fn (array $stop) => ['name' => (string) $stop['name'], 'lat' => (float) $stop['lat'], 'lng' => (float) $stop['lng']],
+                app(KvbApiService::class)->getStops()));
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * A stop as its sign (and the board, and the line sheet) says it: the router's "Niehl Fordwerke Nord"
+     * is KVB's "Fordwerke Nord" (QA, 1 Dec 2026), when a KVB stop of that name is right there.
+     *
+     * @param  list<array{name: string, lat: float, lng: float}>  $signs
+     */
+    private static function sign(array $signs, string $name, mixed $lat, mixed $lng): string
+    {
+        if ($name === '' || ! is_numeric($lat) || ! is_numeric($lng)) {
+            return $name;
+        }
+        $best = null;
+        foreach ($signs as $sign) {
+            if (($sign['name'] === $name || str_ends_with($name, ' '.$sign['name']))
+                && abs($sign['lat'] - (float) $lat) < 0.003 && abs($sign['lng'] - (float) $lng) < 0.004
+                && ($best === null || mb_strlen($sign['name']) > mb_strlen($best))) {
+                $best = $sign['name'];
+            }
+        }
+
+        return $best ?? $name;
     }
 
     public static function short(?string $name): string

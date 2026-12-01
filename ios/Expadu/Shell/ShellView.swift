@@ -104,7 +104,8 @@ struct ShellView: View {
         }
         .task(id: compact) {
             guard tab == .travel, !compact else { return }
-            try? await Task.sleep(for: .seconds(4))
+            // Long enough to read the tabs and reach one (QA, 1 Dec 2026: at 4 s it had folded again).
+            try? await Task.sleep(for: .seconds(8))
             guard !Task.isCancelled, tab == .travel else { return }
             withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.2)) { compact = true }
         }
