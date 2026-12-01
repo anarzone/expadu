@@ -12,6 +12,7 @@ use App\Models\SecurityEvent;
 use App\Models\User;
 use App\Models\WaitlistSignup;
 use App\Security\SecurityStats;
+use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 use PragmaRX\Google2FA\Google2FA;
@@ -68,6 +69,9 @@ test('🔒 the newest sign-ups flag a scanner’s confirmation, one IP signing u
 });
 
 test('🔒 why posts were turned away, and the latest alerts with their local time', function () {
+    // Midday in Cologne: between 23:00 and 24:00 UTC "today" is a different day in UTC and in Cologne,
+    // and the alert raised for UTC's today fell outside the page's (CI, 1 Dec 2026).
+    $this->travelTo(CarbonImmutable::parse('2026-10-26 12:00', 'Europe/Berlin'));
     $this->actingAs($this->admin, 'admin');
     securityEvent('blocked', ['reason' => 'disposable', 'email_domain' => 'mailinator.com']);
     app(Escalations::class)->raise('security_signups', now('UTC')->toDateString(), 'high', '35 sign-ups in the last hour (the alert mark is 20).');
