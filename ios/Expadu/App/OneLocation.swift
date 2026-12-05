@@ -19,6 +19,12 @@ final class OneLocation: NSObject, CLLocationManagerDelegate {
     /// Everyone asking while the phone listens: each gets the same answer.
     private var waiting: [CheckedContinuation<CLLocation?, Never>] = []
     private var best: CLLocation?
+    /// The permission as iOS last told the delegate; never read on the spot, which waits on iOS's location
+    /// service: a slow one held Today on a blank screen at launch (5 Dec 2026).
+    private var status: CLAuthorizationStatus?
+    private var awaitingStatus: [CheckedContinuation<Void, Never>] = []
+    /// The last precise fix this session, for a second ask within half a minute.
+    private var lastGood: CLLocation?
 
     /// The accuracy of the last fix handed out, in metres (nil before any).
     private(set) var lastAccuracy: CLLocationAccuracy?
@@ -36,12 +42,13 @@ final class OneLocation: NSObject, CLLocationManagerDelegate {
 
     /// The most precise fix within a few seconds, with its accuracy.
     func fix() async -> CLLocation? {
-        switch manager.authorizationStatus {
-        case .denied, .restricted: return nil
-        case .notDetermined: manager.requestWhenInUseAuthorization()
+        if status == nil { await statusKnown() }
+        switch status {
+        case .denied?, .restricted?: return nil
+        case .notDetermined?: manager.requestWhenInUseAuthorization()
         default: break
         }
-        if let recent = manager.location, recent.timestamp.timeIntervalSinceNow > -30, recent.horizontalAccuracy >= 0, recent.horizontalAccuracy <= Self.good {
+        if let recent = lastGood, recent.timestamp.timeIntervalSinceNow > -30, recent.horizontalAccuracy >= 0, recent.horizontalAccuracy <= Self.good {
             lastAccuracy = recent.horizontalAccuracy
             return recent
         }
@@ -78,10 +85,28 @@ final class OneLocation: NSObject, CLLocationManagerDelegate {
     /// Which listening round the timer belongs to.
     private var rounds = 0
 
+    /// Until iOS has said what the permission is (it does right after the delegate is set), for two seconds at most.
+    private func statusKnown() async {
+        await withCheckedContinuation { continuation in
+            awaitingStatus.append(continuation)
+            guard awaitingStatus.count == 1 else { return }
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                self?.statusArrived()
+            }
+        }
+    }
+
+    private func statusArrived() {
+        let all = awaitingStatus
+        awaitingStatus = []
+        for continuation in all { continuation.resume() }
+    }
+
     private func take(_ location: CLLocation) {
         guard location.horizontalAccuracy >= 0, location.timestamp.timeIntervalSinceNow > -30 else { return }
         if best == nil || location.horizontalAccuracy < best!.horizontalAccuracy { best = location }
-        if location.horizontalAccuracy <= Self.good { answer() }
+        if location.horizontalAccuracy <= Self.good { lastGood = location; answer() }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
@@ -95,9 +120,11 @@ final class OneLocation: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        switch manager.authorizationStatus {
-        case .denied, .restricted: Task { @MainActor in self.answer() }
-        default: break
+        let status = manager.authorizationStatus
+        Task { @MainActor in
+            self.status = status
+            self.statusArrived()
+            if status == .denied || status == .restricted { self.answer() }
         }
     }
 }
