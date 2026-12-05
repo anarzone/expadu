@@ -32,6 +32,8 @@ final class LeaveWatcher: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var session: CLServiceSession?
     private var listening: Task<Void, Never>?
+    /// Launch asked to watch again; it does once iOS says whether location is "Always".
+    private var resuming = false
     private let api = AppAPI(baseURL: AppConfig.api, device: UIDevice.current.name) { TokenKeychain.load()?.token.value }
 
     /// The monitor's name: letters and digits only, or CLMonitor stops the app ("Monitor name is not valid").
@@ -46,14 +48,17 @@ final class LeaveWatcher: NSObject, CLLocationManagerDelegate {
         crossings = (defaults.data(forKey: "leave.crossings")).flatMap { try? JSONDecoder().decode([Crossing].self, from: $0) } ?? []
         always = false
         super.init()
+        // Never asked here: reading the permission waits on iOS's location service, and this runs while the
+        // app starts. A slow one left a blank screen (5 Dec 2026). iOS tells the delegate right after this.
         manager.delegate = self
-        always = manager.authorizationStatus == .authorizedAlways
     }
 
-    /// At launch, including when iOS wakes the app for a crossing: watching again, as Apple asks.
+    /// At launch, including when iOS wakes the app for a crossing: watching again, as Apple asks, as soon
+    /// as iOS has said location is "Always".
     func resume() {
+        resuming = true
         guard on, always else { return }
-        session = CLServiceSession(authorization: .always)
+        session = session ?? CLServiceSession(authorization: .always)
         listen()
     }
 
@@ -179,6 +184,9 @@ final class LeaveWatcher: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
-        Task { @MainActor in self.always = status == .authorizedAlways }
+        Task { @MainActor in
+            self.always = status == .authorizedAlways
+            if self.resuming { self.resume() }
+        }
     }
 }
