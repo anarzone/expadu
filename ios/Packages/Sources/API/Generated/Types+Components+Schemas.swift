@@ -3113,6 +3113,10 @@ extension Components {
                 public typealias DaysPayload = [Components.Schemas.TodayResource.WeatherPayload.DaysPayloadPayload]
                 /// - Remark: Generated from `#/components/schemas/TodayResource/weather/days`.
                 public var days: Components.Schemas.TodayResource.WeatherPayload.DaysPayload
+                /// - Remark: Generated from `#/components/schemas/TodayResource/weather/sunrise`.
+                public var sunrise: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/TodayResource/weather/sunset`.
+                public var sunset: Swift.String?
                 /// Creates a new `WeatherPayload`.
                 ///
                 /// - Parameters:
@@ -3127,6 +3131,8 @@ extension Components {
                 ///   - hours:
                 ///   - today:
                 ///   - days:
+                ///   - sunrise:
+                ///   - sunset:
                 public init(
                     temperature: Swift.Int,
                     condition: Swift.String,
@@ -3138,7 +3144,9 @@ extension Components {
                     low: Swift.Int? = nil,
                     hours: Components.Schemas.TodayResource.WeatherPayload.HoursPayload,
                     today: Components.Schemas.TodayResource.WeatherPayload.TodayPayload,
-                    days: Components.Schemas.TodayResource.WeatherPayload.DaysPayload
+                    days: Components.Schemas.TodayResource.WeatherPayload.DaysPayload,
+                    sunrise: Swift.String? = nil,
+                    sunset: Swift.String? = nil
                 ) {
                     self.temperature = temperature
                     self.condition = condition
@@ -3151,6 +3159,8 @@ extension Components {
                     self.hours = hours
                     self.today = today
                     self.days = days
+                    self.sunrise = sunrise
+                    self.sunset = sunset
                 }
                 public enum CodingKeys: String, CodingKey {
                     case temperature
@@ -3164,6 +3174,8 @@ extension Components {
                     case hours
                     case today
                     case days
+                    case sunrise
+                    case sunset
                 }
             }
             /// - Remark: Generated from `#/components/schemas/TodayResource/weather`.
