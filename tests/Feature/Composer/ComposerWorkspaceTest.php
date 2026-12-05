@@ -236,6 +236,16 @@ test('cancelling a day happens at once and its Undo brings it back', function ()
     $this->postJson('/composer/workspace', ['revision' => 4, 'action' => 'remove', 'id' => 'event:2'])->assertOk()->assertJsonCount(0, 'plans');
 });
 
+test('an event comes off the day by the id it was added with, its time included', function () {
+    $state = seedWorkspaceProposal($this, User::factory()->onboarded()->create());
+    $date = array_key_first($state['plans']);
+
+    $this->postJson('/composer/workspace', ['revision' => 1, 'action' => 'remove', 'id' => 'event:2:1796151600', 'date' => $date])
+        ->assertOk()->assertJsonCount(1, "plans.{$date}.slots")->assertJsonPath("plans.{$date}.slots.0.id", 'spot:1');
+    // Another event's id with a time is still not this one.
+    $this->postJson('/composer/workspace', ['revision' => 2, 'action' => 'remove', 'id' => 'event:22:1796151600', 'date' => $date])->assertUnprocessable();
+});
+
 test('history deletion leaves plans intact', function () {
     seedWorkspaceProposal($this, User::factory()->onboarded()->create());
     $this->postJson('/composer/workspace', ['revision' => 1, 'action' => 'delete_history'])->assertOk()->assertJsonCount(1, 'plans')->assertJsonCount(1, 'conversations')->assertJsonCount(0, 'conversations.0.messages');
