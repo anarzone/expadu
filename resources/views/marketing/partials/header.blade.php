@@ -10,7 +10,7 @@
     </a>
     <nav class="xv-nav__links" aria-label="Main">
         <a class="xv-navlink" href="{{ $home }}#day">The day</a>
-        <a class="xv-navlink" href="{{ $home }}#street">Events</a>
+        <a class="xv-navlink" href="{{ $home }}#tools">The tools</a>
         <a class="xv-navlink" href="{{ $home }}#composer">Composer</a>
         <a class="xv-navlink" href="{{ route('tools.index') }}" @if (request()->routeIs('tools.*')) aria-current="page" @endif>Free tools</a>
         <a class="xv-navlink" href="{{ route('blog.index') }}" @if (request()->routeIs('blog.*')) aria-current="page" @endif>Guides</a>
@@ -20,7 +20,7 @@
             <summary aria-label="Menu"><svg class="xv-ico xv-menu__open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="xv-ico xv-menu__close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></summary>
             <div class="xv-menu__panel">
                 <a href="{{ $home }}#day">The day</a>
-                <a href="{{ $home }}#street">Events</a>
+                <a href="{{ $home }}#tools">The tools</a>
                 <a href="{{ $home }}#composer">Composer</a>
                 <a href="{{ route('tools.index') }}">Free tools</a>
                 <a href="{{ route('blog.index') }}">Guides</a>

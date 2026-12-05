@@ -146,6 +146,28 @@ test('both waitlist forms carry the traps', function () {
     }
 });
 
+test('the landing form posts everything a signup needs, traps included', function () {
+    $page = new DOMDocument;
+    @$page->loadHTML((string) $this->get('/')->assertOk()->getContent());
+    $form = $page->getElementById('joinForm');
+    expect($form)->not->toBeNull();
+
+    $fields = [];
+    foreach ($form->getElementsByTagName('input') as $input) {
+        $fields[$input->getAttribute('name')] = $input->getAttribute('value');
+    }
+    $fields['email'] = 'newcomer@example.com';
+
+    // A person reads the page before signing up; the stamp turns away instant posts.
+    $this->travel(30)->seconds();
+    $this->postJson($form->getAttribute('action'), $fields)->assertCreated();
+
+    $signup = WaitlistSignup::query()->where('email', 'newcomer@example.com')->firstOrFail();
+    expect($signup->city)->toBe('Cologne')
+        ->and($signup->source)->toBe('composer');
+    Mail::assertQueued(WaitlistConfirmation::class, 1);
+});
+
 test('opening the confirmation link only shows the button: a mail scanner confirms nothing', function () {
     $signup = WaitlistSignup::factory()->create();
 

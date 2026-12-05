@@ -16,7 +16,7 @@
                 <div>
                     <strong>Product</strong>
                     <a href="{{ $home }}#day">Today</a>
-                    <a href="{{ $home }}#street">Events</a>
+                    <a href="{{ $home }}#tools">The tools</a>
                     <a href="{{ $home }}#day">Paperwork</a>
                     <a href="{{ $home }}#day">Travel</a>
                     <a href="{{ $home }}#composer">Composer</a>
