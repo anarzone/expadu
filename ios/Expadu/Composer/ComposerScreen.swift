@@ -571,8 +571,8 @@ struct ComposerScreen: View {
             }
         }
         // After dark the outdoors poster offers somewhere warm instead: at 18:55 in December it sent them
-        // to the woods (QA, 1 Dec 2026). The hour's own sky says night.
-        let dark = today.page?.weather?.hours.first?.icon?.contains("night") ?? false
+        // to the woods (QA, 1 Dec 2026). Dark by today's sunrise and sunset.
+        let dark = today.page.flatMap { page in page.weather?.dark(at: TodayPage.clock(.now)) } ?? false
         let outdoors = dark
             ? ComposerPoster(label: "Outdoors", colour: Color(hex: 0x008540), ink: .white, mark: .pin,
                              tape: "Tonight", head: "Somewhere warm to sit", sub: "Cosy places near you", cta: "Show me", question: "Somewhere warm and cosy to sit tonight")

@@ -56,8 +56,9 @@ final class AppJourney
             'line' => $leg['line'] ?? null,
             'color' => isset($leg['line']) ? KvbLineColors::for((string) $leg['line'], $leg['mode'] ?? null) : null,
             'headsign' => isset($leg['headsign']) ? self::short($leg['headsign']) : null,
-            'from' => self::short($leg['from']['name'] ?? null),
-            'to' => self::short($leg['to']['name'] ?? null),
+            // Where to get on and off as the signs say them, as the stops between do (review, 5 Dec 2026).
+            'from' => self::signed($leg['from'] ?? null),
+            'to' => self::signed($leg['to'] ?? null),
             'depart_at' => (string) $leg['depart_at'],
             'arrive_at' => (string) $leg['arrive_at'],
             'depart_time' => (string) ($leg['depart_time'] ?? ''),
@@ -158,7 +159,6 @@ final class AppJourney
         };
     }
 
-    /** "Köln Neumarkt" as the stop signs say it: "Neumarkt". */
     /**
      * A ride's stops between boarding and getting off.
      *
@@ -168,14 +168,12 @@ final class AppJourney
     public static function stopsOnTheWay(array $leg): array
     {
         $stops = [];
-        $signs = null;
         foreach ($leg['intermediate_stops'] ?? [] as $stop) {
             if (! is_array($stop)) {
                 continue;
             }
-            $signs ??= self::signs();
             $stops[] = [
-                'name' => self::sign($signs, self::short($stop['name'] ?? null), $stop['lat'] ?? null, $stop['lng'] ?? null),
+                'name' => self::signed($stop),
                 'time' => (string) ($stop['arrive_time'] ?? ''),
                 'lat' => isset($stop['lat']) ? (float) $stop['lat'] : null,
                 'lng' => isset($stop['lng']) ? (float) $stop['lng'] : null,
@@ -185,40 +183,56 @@ final class AppJourney
         return $stops;
     }
 
-    /** @return list<array{name: string, lat: float, lng: float}> KVB's stops as their signs say them */
+    /**
+     * KVB's stops by the name on their signs, read once per request (`once`, flushed between requests and tests).
+     *
+     * @return array<string, list<array{float, float}>>
+     */
     private static function signs(): array
     {
-        try {
-            return array_values(array_map(fn (array $stop) => ['name' => (string) $stop['name'], 'lat' => (float) $stop['lat'], 'lng' => (float) $stop['lng']],
-                app(KvbApiService::class)->getStops()));
-        } catch (\Throwable) {
-            return [];
-        }
+        return once(function (): array {
+            $byName = [];
+            try {
+                foreach (app(KvbApiService::class)->getStops() as $stop) {
+                    $byName[(string) $stop['name']][] = [(float) $stop['lat'], (float) $stop['lng']];
+                }
+            } catch (\Throwable) {
+                return [];
+            }
+
+            return $byName;
+        });
     }
 
     /**
      * A stop as its sign (and the board, and the line sheet) says it: the router's "Niehl Fordwerke Nord"
-     * is KVB's "Fordwerke Nord" (QA, 1 Dec 2026), when a KVB stop of that name is right there.
+     * is KVB's "Fordwerke Nord" (QA, 1 Dec 2026), when a KVB stop of that name is right there. The longest
+     * such name wins; each ending of the router's name is looked up once.
      *
-     * @param  list<array{name: string, lat: float, lng: float}>  $signs
+     * @param  array<string, mixed>|null  $stop
      */
-    private static function sign(array $signs, string $name, mixed $lat, mixed $lng): string
+    private static function signed(?array $stop): string
     {
+        $name = self::short($stop['name'] ?? null);
+        [$lat, $lng] = [$stop['lat'] ?? null, $stop['lng'] ?? null];
         if ($name === '' || ! is_numeric($lat) || ! is_numeric($lng)) {
             return $name;
         }
-        $best = null;
-        foreach ($signs as $sign) {
-            if (($sign['name'] === $name || str_ends_with($name, ' '.$sign['name']))
-                && abs($sign['lat'] - (float) $lat) < 0.003 && abs($sign['lng'] - (float) $lng) < 0.004
-                && ($best === null || mb_strlen($sign['name']) > mb_strlen($best))) {
-                $best = $sign['name'];
+        $signs = self::signs();
+        $words = explode(' ', $name);
+        for ($i = 0; $i < count($words); $i++) {
+            $ending = implode(' ', array_slice($words, $i));
+            foreach ($signs[$ending] ?? [] as [$signLat, $signLng]) {
+                if (abs($signLat - (float) $lat) < 0.003 && abs($signLng - (float) $lng) < 0.004) {
+                    return $ending;
+                }
             }
         }
 
-        return $best ?? $name;
+        return $name;
     }
 
+    /** "Köln Neumarkt" as the stop signs say it: "Neumarkt". */
     public static function short(?string $name): string
     {
         return $name === null ? '' : trim((string) preg_replace('/^(Köln|Koeln)\s+/u', '', $name));

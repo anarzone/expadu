@@ -436,7 +436,7 @@ class PlacesController extends Controller
 
             $hints = [];
             foreach ($rows as $row) {
-                $walkMin = max(1, (int) round(($row->meters / 4.5 / 1000) * 60));
+                $walkMin = max(1, (int) ceil($row->meters / 75));
                 $hints[(int) $row->id] = "Nearest stop: {$row->stop_name} (~{$walkMin} min walk)";
             }
 
@@ -469,7 +469,7 @@ class PlacesController extends Controller
                 return null;
             }
 
-            $walkMin = max(1, (int) round(($stop->meters / 4.5 / 1000) * 60));
+            $walkMin = max(1, (int) ceil($stop->meters / 75));
 
             return "Nearest stop: {$stop->stop_name} (~{$walkMin} min walk)";
         } catch (\Throwable) {

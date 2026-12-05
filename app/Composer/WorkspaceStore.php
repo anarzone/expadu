@@ -578,7 +578,8 @@ class WorkspaceStore
                 // Not over yet: it starts later, or it's on now (its end after its start, later today).
                 $from = CarbonImmutable::parse("{$date} {$input['start']}", 'Europe/Berlin');
                 $until = CarbonImmutable::parse("{$date} {$input['end']}", 'Europe/Berlin');
-                $this->require($from->isFuture() || ($until > $from && $until->isFuture()), 'past', 'That time has passed.');
+                // An end before the start (past midnight) is the day check's to refuse, with its own words, not "passed".
+                $this->require($until <= $from || $from->isFuture() || $until->isFuture(), 'past', 'That time has passed.');
                 $slots[] = $this->setTime(['id' => 'personal:'.Str::uuid(), 'type' => 'personal', 'name' => $input['name'], 'location' => $input['location'] ?? null, 'category' => 'appointment', 'swappable' => false, 'subtitle' => 'Personal plan', ...$this->placePoint($input['location'] ?? null, $input['lat'] ?? null, $input['lng'] ?? null)], $date, $input['start'], $input['end']);
                 $label = "Added {$input['name']}";
                 break;

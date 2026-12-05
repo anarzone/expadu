@@ -55,6 +55,9 @@ public struct TodayPage: Equatable, Sendable {
         /// Today hour by hour, for each plan's hour.
         public let today: [Hour]
         public let days: [Day]
+        /// Today's sunrise and sunset, "07:58" and "16:28".
+        public var sunrise: String?
+        public var sunset: String?
 
         public init(temperature: Int, condition: String, icon: String, summary: String?, cycling: String?, feelsLike: Int? = nil, high: Int? = nil, low: Int? = nil,
                     hours: [Hour], today: [Hour] = [], days: [Day] = []) {
@@ -69,6 +72,13 @@ public struct TodayPage: Equatable, Sendable {
             self.hours = hours
             self.today = today
             self.days = days
+        }
+
+        /// Dark at that clock time ("18:55"): before sunrise or from sunset; without them, the hour's sky says
+        /// night (only clear and partly cloudy skies have a night icon).
+        public func dark(at clock: String) -> Bool {
+            if let sunrise, let sunset { return clock < sunrise || clock >= sunset }
+            return hours.first?.icon?.contains("night") ?? false
         }
 
         /// "High 14° · low 8° · feels like 11°", from what is known.

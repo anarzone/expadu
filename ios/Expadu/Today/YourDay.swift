@@ -889,7 +889,12 @@ struct AddPlanSheet: View {
         let half = calendar.date(from: parts) ?? now
         let next = late ? calendar.date(byAdding: .hour, value: 1, to: half) ?? half : half
         let latest = calendar.date(bySettingHour: 23, minute: 30, second: 0, of: now) ?? now
-        return calendar.isDate(next, inSameDayAs: now) ? min(next, latest) : latest
+        if calendar.isDate(next, inSameDayAs: now) { return min(next, latest) }
+        // After 23:30 the next minute, never a time already gone (review, 5 Dec 2026: it opened at 23:30 at 23:45,
+        // "That time has passed" showing).
+        let minute = calendar.date(byAdding: .minute, value: 1, to: calendar.dateInterval(of: .minute, for: now)?.start ?? now) ?? now
+        let last = calendar.date(bySettingHour: 23, minute: 59, second: 0, of: now) ?? now
+        return min(max(minute, latest), last)
     }
 
     private static let day: DateFormatter = {

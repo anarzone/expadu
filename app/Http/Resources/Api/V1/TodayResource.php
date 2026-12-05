@@ -45,7 +45,7 @@ class TodayResource extends JsonResource
             'rank_paused' => $this->resource['rank_paused'] ?? null,
             /** @var array{ask: bool, picked: list<string>, learned: bool, kinds: list<array{key: string, label: string, today: int}>}|null "What would you go to?" (EventPicks): ask while they haven't said Done or Not now; the kinds they picked; whether what they open already says more; each kind with how many are on still today. Null when personalisation isn't on under the wording that names it. */
             'picks' => $this->resource['picks'] ?? null,
-            /** @var array{temperature: int, condition: string, icon: string, summary: string|null, cycling: string|null, feels_like: int|null, high: int|null, low: int|null, hours: array<int, array{hour: string, temperature: int|null, icon: string|null, rain: int|null}>, today: array<int, array{hour: string, temperature: int|null, icon: string|null, condition: string|null, rain: int|null}>, days: array<int, array{date: string, low: int|null, high: int|null, icon: string|null, rain: int|null}>}|null */
+            /** @var array{temperature: int, condition: string, icon: string, summary: string|null, cycling: string|null, feels_like: int|null, high: int|null, low: int|null, hours: array<int, array{hour: string, temperature: int|null, icon: string|null, rain: int|null}>, today: array<int, array{hour: string, temperature: int|null, icon: string|null, condition: string|null, rain: int|null}>, days: array<int, array{date: string, low: int|null, high: int|null, icon: string|null, rain: int|null}>, sunrise?: string|null, sunset?: string|null}|null */
             'weather' => $this->weather($this->resource['weather'] ?? null, $this->resource['forecast'] ?? null, $this->resource['weather_days'] ?? []),
             /** @var array<int, array{id: string, title: string, subtitle: string|null, start_time: string|null, end_time: string|null, place: string|null, state: string, completed: bool, editable: bool, bring: array{title: string|null, ready: int, total: int, process: string|null}|null}> */
             'plans' => array_map(function (array $item) use ($processes) {
@@ -192,6 +192,10 @@ class TodayResource extends JsonResource
             'high' => $temps === [] ? null : (int) round(max($temps)),
             'low' => $temps === [] ? null : (int) round(min($temps)),
             'hours' => $ahead->map($slot)->all(),
+            // Today's sunrise and sunset ("07:58", "16:28"), for what suits the light: an overcast evening's
+            // icon says nothing of night (review, 5 Dec 2026).
+            'sunrise' => ($days[0]['sunrise'] ?? null) !== null ? CarbonImmutable::parse($days[0]['sunrise'])->setTimezone('Europe/Berlin')->format('H:i') : null,
+            'sunset' => ($days[0]['sunset'] ?? null) !== null ? CarbonImmutable::parse($days[0]['sunset'])->setTimezone('Europe/Berlin')->format('H:i') : null,
             // Today hour by hour, for each plan's hour (For your day).
             'today' => array_map(fn (array $hour) => [...$slot($hour), 'condition' => $hour['condition'] ?? null], $today),
             // The days ahead: their low and high, the afternoon's sky, the most rain likely.

@@ -121,8 +121,10 @@ class LineRoute
                     ...$signs[$stop->stop_id],
                     'here' => in_array($stop->stop_id, $ids, true),
                     'changes' => $changes[$stop->stop_id] ?? [],
-                    // Minutes from the trip's first stop, by the timetable.
-                    'at' => self::minutesBetween((string) $run->first()->departure_time, (string) ($stop->arrival_time ?: $stop->departure_time)),
+                    // Minutes from the trip's first stop, by the timetable: arriving, except at their own stop,
+                    // where the app counts on from the tram leaving (review, 5 Dec 2026: a wait there was counted twice).
+                    'at' => self::minutesBetween((string) $run->first()->departure_time, (string) (in_array($stop->stop_id, $ids, true)
+                        ? ($stop->departure_time ?: $stop->arrival_time) : ($stop->arrival_time ?: $stop->departure_time))),
                 ])->all(),
             ];
         }

@@ -154,7 +154,7 @@ final class TodayModel {
         do throws(APIFailure) {
             let done = try await api.changeDay(revision: page.revision, action: action, id: id, date: date, candidate: candidate, name: name, start: start, end: end, location: location)
             // Taken out of the day: its idea's tick goes too (QA, 1 Dec 2026: it stayed after Remove).
-            if action == "remove", let id { added = added.filter { Self.slot($0) != Self.slot(id) } }
+            if action == "remove", let id { added = added.filter { $0 != id && Self.slot($0) != id } }
             say(Note(text: done.label ?? "Done", symbol: symbol, undo: done.undoable ? done.id.map { .change($0) } : nil))
             await load(api, quietly: true)
         } catch {
@@ -212,12 +212,14 @@ final class TodayModel {
     func inPlan(_ candidate: String, title: String, date: String) -> Bool {
         if added.contains(candidate) { return true }
         guard let page else { return false }
-        if date == page.date { return page.plans.contains { Self.slot($0.id) == Self.slot(candidate) } }
+        // That showing, or a one-off event's plan ("event:1514" for "event:1514:1796151600"); never another
+        // showing of a repeating one, which keeps its time in its id (review, 5 Dec 2026).
+        if date == page.date { return page.plans.contains { $0.id == candidate || $0.id == Self.slot(candidate) } }
         if date == page.tomorrowDate { return page.tomorrow.contains { $0.title == title } }
         return false
     }
 
-    /// "event:1514" for "event:1514:1796151600": the plan slot an idea became.
+    /// "event:1514" for "event:1514:1796151600": a one-off event's plan id.
     static func slot(_ id: String) -> String { id.split(separator: ":").prefix(2).joined(separator: ":") }
 
     /// A save made in What's on shows on Today's own idea too.

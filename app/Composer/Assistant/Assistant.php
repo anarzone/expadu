@@ -353,11 +353,6 @@ final class Assistant
         return $built === null ? null : [...$built, 'invite' => ! $personal, 'looked' => $tools->looked()];
     }
 
-    /**
-     * Rounds of lookups, then the answer.
-     *
-     * @return array{answer: array<string, mixed>, rounds: int}|null
-     */
     /** " It's dark: the sun set at 16:28." (or light until when), for the model's Now line; '' when unknown. */
     private string $daylight = '';
 
@@ -376,6 +371,11 @@ final class Assistant
         };
     }
 
+    /**
+     * Rounds of lookups, then the answer.
+     *
+     * @return array{answer: array<string, mixed>, rounds: int}|null
+     */
     private function converse(Closure $call, AssistantTools $tools, string $text, Profile $profile, CarbonImmutable $now, int $started, array $history, bool $weather, ?string $page, string $known): ?array
     {
         // The conversation so far, then the message; earlier messages are untrusted words like it.

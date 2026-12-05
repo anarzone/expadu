@@ -619,8 +619,10 @@ final class AssistantTools
         // Towards where they're going: the directions whose end or way names it (QA, 1 Dec 2026: "next tram to
         // Zollstock" was asked back "which one?", the destination taken for the stop).
         $towards = mb_strtolower(trim((string) ($input['towards'] ?? '')));
+        // Names of three letters or more only: an empty destination is "contained" in any (review, 5 Dec 2026).
         $goes = fn (array $dir): bool => $towards === '' || collect([$dir['dest'] ?? '', ...($dir['via'] ?? [])])
-            ->contains(fn (string $name): bool => str_contains(mb_strtolower($name), $towards) || str_contains($towards, mb_strtolower($name)));
+            ->map(fn (mixed $name): string => mb_strtolower(trim((string) $name)))->filter(fn (string $name): bool => mb_strlen($name) >= 3)
+            ->contains(fn (string $name): bool => str_contains($name, $towards) || str_contains($towards, $name));
         $anyGoes = collect($board['lines'])->flatMap(fn (array $line) => $line['dirs'])->contains($goes);
         $rows = [];
         foreach ($board['lines'] as $line) {
@@ -638,6 +640,11 @@ final class AssistantTools
         $card = array_intersect_key($board, array_flip(['name', 'station', 'time_basis', 'is_stale', 'observed_at', 'areas', 'lines', 'lifts', 'notices']));
         // Each line in its colour, as Travel's board draws it.
         $card['lines'] = array_map(fn (array $line): array => $line + ['color' => KvbLineColors::for((string) $line['line'], $line['mode'] ?? null)], $card['lines'] ?? []);
+        // The card shows what the words say: only the ways there, when some go there.
+        if ($anyGoes && $towards !== '') {
+            $card['lines'] = array_values(array_filter(array_map(fn (array $line): array => ['dirs' => array_values(array_filter($line['dirs'] ?? [], $goes))] + $line, $card['lines']),
+                fn (array $line): bool => $line['dirs'] !== []));
+        }
         $this->cards[$id] = ['type' => 'departures', 'board' => $card];
 
         $note = $towards !== '' && ! $anyGoes ? "\nNo line from {$name} names {$input['towards']} on its way; for the way there, use plan_trip." : '';
