@@ -14166,6 +14166,18 @@
                                         "rain"
                                     ]
                                 }
+                            },
+                            "sunrise": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "sunset": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
                             }
                         },
                         "required": [

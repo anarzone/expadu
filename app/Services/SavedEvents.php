@@ -87,7 +87,11 @@ class SavedEvents
 
         $occurrence = Event::occurringBetween($start->startOfDay(), $start->endOfDay(), [$eventId])
             ->first(fn ($item) => $item['starts_at']->equalTo($start));
-        if (! $occurrence || self::over($start, $occurrence['ends_at'] ?? null)) {
+        // Moved or taken off the listings is said as such, not as over (review, 5 Dec 2026).
+        if (! $occurrence) {
+            throw ValidationException::withMessages(['occurrence_start' => 'This time isn’t listed any more, so it can’t be saved.']);
+        }
+        if (self::over($start, $occurrence['ends_at'] ?? null)) {
             throw ValidationException::withMessages(['occurrence_start' => 'This event is over, so it can’t be saved.']);
         }
 

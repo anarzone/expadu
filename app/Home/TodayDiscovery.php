@@ -482,13 +482,6 @@ final class TodayDiscovery
         // 3 Nov 2026: 77% of the phone's five at 14:30 had started, and a day-long festival led all day).
         [$ahead, $running] = $today->partition(fn (array $listing): bool => $listing['start'] >= $now->getTimestamp());
         $running = $running->sortBy(fn (array $listing): int => ($listing['end'] ?? $listing['start']) - $listing['start']);
-        // Nothing left to start today: what's on for another hour or more comes before tomorrow's (QA, 1 Dec
-        // 2026: at 20:11 Today said "Ideas for tomorrow" while six Christmas markets were on until 21:00-23:00).
-        [$tonight, $running] = $ahead->isEmpty()
-            ? $running->partition(fn (array $listing): bool => ($listing['end'] ?? 0) >= $now->getTimestamp() + self::STILL_ON_SECONDS)
-            : [collect(), $running];
-        $tonight = $tonight->pluck('event')->values();
-        $running = $running->pluck('event');
         $ahead = $this->nearFirst($ahead->pluck('event')->values(), $home);
 
         // Late, or with few left to start: tomorrow's too, said to be tomorrow's. One long-running listing
@@ -496,6 +489,15 @@ final class TodayDiscovery
         $tomorrow = $now->setTimezone('Europe/Berlin')->hour >= self::TOMORROW_FROM_HOUR || $ahead->count() < self::FEW_AHEAD
             ? $this->nearFirst($this->listings($now, $now->addDay())->reject(fn (array $listing) => Busy::clashes($busy, $listing['start'], $listing['end']))->map(fn (array $listing) => [...$listing['event'], 'day' => 'tomorrow'])->values(), $home)
             : collect();
+
+        // With tomorrow's in the list, what's on for another hour or more comes before them, however many
+        // are still to start (QA, 1 Dec 2026: at 20:11 Today said "Ideas for tomorrow" while six Christmas
+        // markets were on until 21:00-23:00; review, 5 Dec: one listing still to start brought it back).
+        [$tonight, $running] = $tomorrow->isNotEmpty()
+            ? $running->partition(fn (array $listing): bool => ($listing['end'] ?? 0) >= $now->getTimestamp() + self::STILL_ON_SECONDS)
+            : [collect(), $running];
+        $tonight = $tonight->pluck('event')->values();
+        $running = $running->pluck('event');
 
         // One listing imported from two sources is one idea: the same title at the same start shows once.
         // All of them, in this order: Today takes its first ones, and the kinds someone leans to from the rest.

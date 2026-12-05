@@ -104,11 +104,6 @@ struct EventDetail: View {
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 250 } action: { _, on in
             withAnimation(Motion.ios(0.3)) { bar = on }
         }
-        // Pulled well down from the top: back to the list it came from, never the whole sheet away
-        // (QA, 1 Dec 2026: one drag closed the details and What's on together).
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < -110 } action: { _, pulled in
-            if pulled { back() }
-        }
         .background(Palette.canvas.ignoresSafeArea())
         .overlay(alignment: .top) { nav }
         .overlay(alignment: .bottom) { foot }

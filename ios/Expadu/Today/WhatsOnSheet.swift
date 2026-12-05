@@ -67,7 +67,8 @@ struct WhatsOnSheet: View {
         }
         .animation(.spring(duration: 0.45, bounce: 0.2), value: saveRefusal)
         .flexibleSheet()
-        // With a listing open, a drag down goes back to the list (EventDetail), not the sheet away.
+        // With a listing open, a drag down never takes the sheet away with it (QA, 1 Dec 2026: one drag closed
+        // the details and What's on together); back is the button or the edge swipe.
         .interactiveDismissDisabled(!path.isEmpty)
         .presentationBackground(Palette.canvas)
         .task(id: date) { await load() }
