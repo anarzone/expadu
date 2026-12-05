@@ -274,7 +274,9 @@ struct SidewaysPan: UIGestureRecognizerRepresentable {
         let dx = pan.translation(in: pan.view).x
         switch pan.state {
         case .changed: changed(dx)
-        case .ended, .cancelled, .failed: ended(dx, dx + pan.velocity(in: pan.view).x * 0.25)
+        case .ended: ended(dx, dx + pan.velocity(in: pan.view).x * 0.25)
+        // Cut short (a call, a sheet): back where it was, never on to the next line (review, 5 Dec 2026).
+        case .cancelled, .failed: ended(0, 0)
         default: break
         }
     }

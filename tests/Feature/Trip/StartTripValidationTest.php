@@ -117,3 +117,24 @@ test('replacing a trip keeps it for Undo, which puts it back once and only for i
     expect($this->user->activeTrip()->first()->destination['name'])->toBe('Destination');
     $this->withToken($token)->postJson('/api/v1/travel/trip/undo', ['undo' => $replaced])->assertUnprocessable();
 });
+
+test('ending a trip keeps it for Undo, which puts it back once and only for its own person', function () {
+    $token = $this->user->createToken('iPhone')->plainTextToken;
+    $this->withToken($token)->postJson('/api/v1/travel/trip', datedTripPayload())->assertSuccessful();
+
+    $undo = $this->withToken($token)->deleteJson('/api/v1/travel/trip')->assertOk()->assertJsonPath('ended', true)->json('undo');
+    expect($undo)->toBeString()->and($this->user->activeTrip()->exists())->toBeFalse();
+
+    app('auth')->forgetGuards();
+    $other = User::factory()->onboarded()->create()->createToken('iPhone')->plainTextToken;
+    $this->withToken($other)->postJson('/api/v1/travel/trip/undo', ['undo' => $undo])->assertUnprocessable();
+
+    app('auth')->forgetGuards();
+    $this->withToken($token)->postJson('/api/v1/travel/trip/undo', ['undo' => $undo])->assertOk();
+    expect($this->user->activeTrip()->first()->destination['name'])->toBe('Destination');
+    $this->withToken($token)->postJson('/api/v1/travel/trip/undo', ['undo' => $undo])->assertUnprocessable();
+
+    // With no trip running there is nothing to put back.
+    $this->withToken($token)->deleteJson('/api/v1/travel/trip')->assertOk();
+    $this->withToken($token)->deleteJson('/api/v1/travel/trip')->assertOk()->assertJsonMissingPath('undo');
+});
