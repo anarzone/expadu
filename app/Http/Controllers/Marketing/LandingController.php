@@ -8,9 +8,9 @@ use Illuminate\View\View;
 class LandingController extends Controller
 {
     /**
-     * The "Cologne in colour" landing: one sample Wednesday told from 13:10
-     * to the next morning. Product shots are static sample content (labelled
-     * on the page), so the page never depends on live database contents.
+     * The Composer landing: one evening in Cologne told around the assistant.
+     * Its phone screens are real captures of the iPhone app (static files),
+     * so the page never depends on live database contents.
      */
     public function __invoke(): View
     {
@@ -20,7 +20,7 @@ class LandingController extends Controller
     }
 
     /**
-     * Rendered as the "Good to know" band and as FAQPage structured data,
+     * Rendered as the "Questions" band and as FAQPage structured data,
      * so the markup and the schema always match.
      *
      * @return array<int, array{q: string, a: string}>
@@ -28,12 +28,12 @@ class LandingController extends Controller
     private function faqs(): array
     {
         return [
-            ['q' => 'Is Expadu free?', 'a' => 'Yes — free. No card, no trial timer.'],
-            ['q' => 'Which cities does it cover?', 'a' => 'Cologne, properly — every place, office and tram line. The free tools work Germany-wide. Somewhere else? Leave your city below and you’ll know the day we arrive.'],
-            ['q' => 'Do I need to speak German?', 'a' => 'No. The interface and every guide are in English. Germany will still send you letters in German — we tell you what each step means before you’re standing at the counter.'],
-            ['q' => 'Is the advice official?', 'a' => 'Every fee, deadline and document list links to its official source — Stadt Köln, BAMF, ELSTER — with the date we last verified it. If something changes, you can flag it with one tap.'],
-            ['q' => 'Where does my data live?', 'a' => 'On EU servers in Germany. GDPR isn’t a checkbox for us — it’s home turf.'],
-            ['q' => 'Is there an app?', 'a' => 'Expadu is a web app you can install in two taps — iPhone and Android, straight from the browser. No app store detour.'],
+            ['q' => 'When can I get it?', 'a' => 'The beta opens on TestFlight. Join the list and we email your invite when it does.'],
+            ['q' => 'Is it only for iPhone?', 'a' => 'For now, yes. Expadu is made for iPhone, where your ride can sit on the lock screen and Composer is one tap away.'],
+            ['q' => 'Do I need to speak German?', 'a' => 'No. Expadu speaks English, and tells you what each German letter and step means before you’re at the counter.'],
+            ['q' => 'Which cities?', 'a' => 'Cologne first, with trams, buses and trains across the VRS area.'],
+            ['q' => 'Is Composer an AI?', 'a' => 'Yes. Composer is an AI assistant. It looks things up, suggests and explains; your record and your day change only when you say yes.'],
+            ['q' => 'What happens to my data?', 'a' => 'It is never sold, and you can download it or delete your account at any time. What it learns about you is kept for 90 days, all of it on one page. What you type to Composer goes to our AI provider so it can answer.'],
         ];
     }
 }

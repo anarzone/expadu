@@ -2,7 +2,7 @@
  * The "Cologne in colour" design for every page: the landing's colours,
  * Bricolage Grotesque headlines, the shared header and footer (.xv chrome
  * below) and white working surfaces for tools and guides. Standalone and
- * framework-free; marketing-landing.css adds the landing's own sections. */
+ * framework-free; the landing (marketing-composer.css) has its own look. */
 
 /* ── Fonts (self-hosted) ─────────────────────────────────────────── */
 @font-face {
