@@ -5,8 +5,13 @@ use App\Models\CityNews;
 use App\Models\NoticeBrief;
 use App\Services\DisruptionService;
 use App\Transit\NoticeBriefWriter;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Sentry\Event;
+use Sentry\SentrySdk;
+use Sentry\State\Scope;
 
 function kvbNotice(string $title, string $details): CityNews
 {
@@ -100,4 +105,82 @@ test('a notice refused today is not queued and doesn\'t use the daily cap, so ne
     kvbNotice('Linie 12: Hohes Verkehrsaufkommen.', 'Einige Bahnen der Linie 12 fahren noch verspätet.');
     $this->artisan('transit:brief-notices')->assertSuccessful();
     Queue::assertPushed(WriteNoticeBriefJob::class, 1);
+});
+
+/** A Messages reply whose only block is one tool call, or no tool call at all. */
+function toolReply(string $tool, ?array $input): array
+{
+    return [
+        'stop_reason' => $input === null ? 'end_turn' : 'tool_use',
+        'content' => $input === null ? [['type' => 'text', 'text' => 'Here is the brief.']] : [['type' => 'tool_use', 'name' => $tool, 'input' => $input]],
+        'usage' => ['input_tokens' => 420, 'output_tokens' => 80],
+    ];
+}
+
+test('a malformed brief is no brief: nothing is thrown, the call log names what was wrong, and the job stores the translation', function () {
+    // Sentry, 9 Dec 2026: "Malformed notice brief" threw, so the job retried the same call instead of translating.
+    $notice = kvbNotice('Linie 13: Verspätungen.', 'Auf der Linie 13 kommt es zu Verspätungen.');
+    Http::preventStrayRequests();
+    Http::fake(['api.anthropic.com/v1/messages' => Http::sequence()
+        ->push(toolReply('write_brief', ['headline' => 'Delays on line 13', 'body' => 'Trams on line 13 are running late.', 'impact' => 'service_change']))
+        ->push(toolReply('write_translation', ['headline' => 'Line 13: Delays.', 'body' => 'There are delays on line 13.']))]);
+
+    (new WriteNoticeBriefJob($notice))->handle(app(NoticeBriefWriter::class));
+
+    $stored = NoticeBrief::query()->sole();
+    expect($stored->kind)->toBe('translation')
+        ->and($stored->headline)->toBe('Line 13: Delays.')
+        ->and(DB::table('llm_calls')->orderBy('id')->pluck('outcome', 'feature')->all())
+        ->toBe(['transit_brief' => 'malformed:impact', 'transit_translation' => 'success']);
+    Http::assertSentCount(2);
+});
+
+test('both tools ask the API to hold their input to the schema', function () {
+    $notice = kvbNotice('Linie 13: Verspätungen.', 'Auf der Linie 13 kommt es zu Verspätungen.');
+    Http::preventStrayRequests();
+    Http::fake(['api.anthropic.com/v1/messages' => Http::sequence()
+        ->push(toolReply('write_brief', null))
+        ->push(toolReply('write_translation', ['headline' => 'Line 13: Delays.', 'body' => 'There are delays on line 13.']))]);
+
+    app(NoticeBriefWriter::class)->write($notice);
+    app(NoticeBriefWriter::class)->translate($notice);
+
+    Http::assertSent(fn ($request) => $request['tools'][0]['name'] === 'write_brief' && $request['tools'][0]['strict'] === true
+        && $request['tools'][0]['input_schema']['additionalProperties'] === false);
+    Http::assertSent(fn ($request) => $request['tools'][0]['name'] === 'write_translation' && $request['tools'][0]['strict'] === true
+        && $request['tools'][0]['input_schema']['additionalProperties'] === false);
+});
+
+test('an unusable brief or translation returns nothing instead of throwing, and says why in the call log', function (string $tool, ?array $input, string $outcome) {
+    $notice = kvbNotice('Linie 13: Verspätungen.', 'Auf der Linie 13 kommt es zu Verspätungen.');
+    Http::preventStrayRequests();
+    Http::fake(['api.anthropic.com/v1/messages' => Http::response(toolReply($tool, $input))]);
+
+    $writer = app(NoticeBriefWriter::class);
+    expect($tool === 'write_brief' ? $writer->write($notice) : $writer->translate($notice))->toBeNull()
+        ->and(NoticeBrief::count())->toBe(0)
+        ->and(DB::table('llm_calls')->value('outcome'))->toBe($outcome);
+})->with([
+    'a brief with an empty body' => ['write_brief', ['headline' => 'Delays on line 13', 'body' => ' ', 'impact' => 'delays'], 'malformed:body'],
+    'a brief with no tool call' => ['write_brief', null, 'malformed:input'],
+    'a translation with an empty headline' => ['write_translation', ['headline' => '', 'body' => 'There are delays on line 13.'], 'malformed:headline'],
+]);
+
+test('anything the job sends to Sentry carries the notice it was for', function () {
+    $notice = kvbNotice('Linie 13: Verspätungen.', 'Auf der Linie 13 kommt es zu Verspätungen.');
+    Http::preventStrayRequests();
+    Http::fake(['api.anthropic.com/v1/messages' => Http::response(['error' => ['type' => 'overloaded_error']], 529)]);
+    $hub = SentrySdk::getCurrentHub();
+    $hub->pushScope(); // as the queue integration does for each job
+
+    try {
+        expect(fn () => (new WriteNoticeBriefJob($notice))->handle(app(NoticeBriefWriter::class)))->toThrow(RequestException::class);
+        $tags = [];
+        $hub->configureScope(function (Scope $scope) use (&$tags): void {
+            $tags = $scope->applyToEvent(Event::createEvent())?->getTags() ?? [];
+        });
+        expect($tags['city_news_id'] ?? null)->toBe((string) $notice->id);
+    } finally {
+        $hub->popScope();
+    }
 });
