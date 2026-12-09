@@ -8,7 +8,6 @@ use App\Models\CityNews;
 use App\Models\NoticeBrief;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
-use RuntimeException;
 
 /**
  * Turns one transit notice (German: KVB's, VRS's or DELFI's) into a short
@@ -29,7 +28,8 @@ class NoticeBriefWriter
 
     /**
      * The stored brief, or null when the model's brief wasn't grounded in
-     * the notice (or it declined). Throws on a failed or malformed call, so
+     * the notice, couldn't be stored (malformed), or it declined: the job
+     * then tries a translation. Throws only when the call itself fails, so
      * the job retries once.
      *
      * A notice that is only a title gets no brief: written from a heading
@@ -62,8 +62,11 @@ class NoticeBriefWriter
                     'tools' => [[
                         'name' => 'write_brief',
                         'description' => 'Store the English brief for one transit notice.',
+                        // The API holds the input to the schema: the impact is always one of IMPACTS.
+                        'strict' => true,
                         'input_schema' => [
                             'type' => 'object',
+                            'additionalProperties' => false,
                             'properties' => [
                                 'headline' => [
                                     'type' => 'string',
@@ -106,13 +109,13 @@ class NoticeBriefWriter
         }
 
         $input = collect($response->json('content', []))->firstWhere('type', 'tool_use')['input'] ?? null;
-        if (! is_array($input)
-            || ! is_string($input['headline'] ?? null) || trim($input['headline']) === ''
-            || ! is_string($input['body'] ?? null) || trim($input['body']) === ''
-            || ! in_array($input['impact'] ?? null, self::IMPACTS, true)) {
-            $this->record($startedAt, 'malformed', $response);
+        $malformed = self::malformed($input, ['headline', 'body'], true);
+        if ($malformed !== null) {
+            // A brief that can't be stored is no brief: the translation is tried next, never a retry of the
+            // same call (Sentry, 9 Dec 2026: one notice threw "Malformed notice brief" and was retried).
+            $this->record($startedAt, "malformed:{$malformed}", $response);
 
-            throw new RuntimeException('Malformed notice brief');
+            return null;
         }
 
         $headline = trim($input['headline']);
@@ -141,8 +144,8 @@ class NoticeBriefWriter
     /**
      * When no brief passed its checks: a literal English translation of the
      * notice, held to the same checks, stored as kind "translation" (the app
-     * labels it "Translated from German"). Null when it too fails them (the
-     * German shows). Throws on a failed or malformed call.
+     * labels it "Translated from German"). Null when it too fails them or is
+     * malformed (the German shows). Throws only when the call itself fails.
      */
     public function translate(CityNews $notice): ?NoticeBrief
     {
@@ -167,8 +170,10 @@ class NoticeBriefWriter
                     'tools' => [[
                         'name' => 'write_translation',
                         'description' => 'Store the literal English translation of one transit notice.',
+                        'strict' => true,
                         'input_schema' => [
                             'type' => 'object',
+                            'additionalProperties' => false,
                             'properties' => [
                                 'headline' => ['type' => 'string', 'description' => 'The notice\'s title, translated.'],
                                 'body' => ['type' => 'string', 'description' => 'The notice\'s details, translated sentence by sentence; empty when it has none.'],
@@ -199,11 +204,12 @@ class NoticeBriefWriter
         }
 
         $input = collect($response->json('content', []))->firstWhere('type', 'tool_use')['input'] ?? null;
-        if (! is_array($input) || ! is_string($input['headline'] ?? null) || trim($input['headline']) === ''
-            || ! is_string($input['body'] ?? null)) {
-            $this->record($startedAt, 'malformed', $response, 'transit_translation');
+        $malformed = self::malformed($input, ['headline'], false);
+        if ($malformed !== null) {
+            // No translation to store: the notice's own text shows, as when a translation isn't grounded.
+            $this->record($startedAt, "malformed:{$malformed}", $response, 'transit_translation');
 
-            throw new RuntimeException('Malformed notice translation');
+            return null;
         }
 
         $headline = trim($input['headline']);
@@ -229,6 +235,27 @@ class NoticeBriefWriter
                 'prompt_version' => (string) config('services.transit_briefs.prompt_version'),
             ],
         );
+    }
+
+    /**
+     * What makes a tool input unusable, as the call log names it ("impact", "body"), or null when it can
+     * be stored: no tool call at all ("input"), a field that isn't text or is empty, an impact outside
+     * IMPACTS. The strict schema should rule most of these out; an empty string it can't.
+     *
+     * @param  list<string>  $filled  the text fields that must not be empty
+     */
+    private static function malformed(mixed $input, array $filled, bool $impact): ?string
+    {
+        if (! is_array($input)) {
+            return 'input';
+        }
+        foreach (['headline', 'body'] as $field) {
+            if (! is_string($input[$field] ?? null) || (in_array($field, $filled, true) && trim($input[$field]) === '')) {
+                return $field;
+            }
+        }
+
+        return $impact && ! in_array($input['impact'] ?? null, self::IMPACTS, true) ? 'impact' : null;
     }
 
     /**

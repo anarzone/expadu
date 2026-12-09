@@ -10,7 +10,10 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Sentry\State\Scope;
 use Throwable;
+
+use function Sentry\configureScope;
 
 /**
  * Writes the English brief (or translation) for one transit notice text, on the llm queue with
@@ -21,7 +24,7 @@ class WriteNoticeBriefJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 2; // malformed output → one retry, then the German notice shows
+    public int $tries = 2; // a failed call → one retry; a malformed brief falls back to the translation
 
     public int $timeout = 60;
 
@@ -39,6 +42,12 @@ class WriteNoticeBriefJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(NoticeBriefWriter $writer): void
     {
+        // Which notice, on anything this job sends to Sentry: the queue integration gives each job its own
+        // scope (9 Dec 2026: an error that couldn't say which notice it was).
+        configureScope(function (Scope $scope): void {
+            $scope->setTag('city_news_id', (string) $this->notice->id);
+        });
+
         $notice = $this->notice->fresh();
         if ($notice === null || ! $writer->isConfigured()) {
             return;
