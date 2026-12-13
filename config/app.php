@@ -70,6 +70,10 @@ return [
     'app_domain' => env('APP_DOMAIN'),
     'marketing_domain' => env('MARKETING_DOMAIN'),
 
+    // The public site is offline while Expadu is paused (13 Dec 2026); the imprint and privacy
+    // policy stay up, and so does the app (MarketingOffline).
+    'marketing_offline' => (bool) env('MARKETING_OFFLINE', true),
+
     // Multiplies the per-person write, Composer and Paperwork budgets. The browser suite signs
     // every spec in as one account and raises it; everywhere else it stays 1.
     'rate_limit_scale' => max(1, (int) env('RATE_LIMIT_SCALE', 1)),
