@@ -13,6 +13,7 @@
                 <p>The daily companion for life in a new city. Starting with Cologne.</p>
             </div>
             <nav class="xv-footer__links" aria-label="Footer">
+                @unless (config('app.marketing_offline'))
                 <div>
                     <strong>Product</strong>
                     <a href="{{ $home }}#day">Today</a>
@@ -37,6 +38,7 @@
                         <a href="#waitlistForm">Start free</a>
                     @endauth
                 </div>
+                @endunless
                 <div>
                     <strong>Legal</strong>
                     <a href="{{ route('impressum') }}">Impressum</a>

@@ -8,6 +8,7 @@
         <svg viewBox="13 22 74 60" aria-hidden="true"><g transform="translate(2.45 2.05)"><circle cx="20.5" cy="50" r="6" fill="#05badd"/><rect class="xv-logo__stem" x="30" y="24" width="13" height="52" rx="6"/><rect x="46" y="24" width="34" height="13" rx="6" fill="#ff3902" transform="rotate(-7 46 30)"/><rect x="46" y="43.5" width="25" height="13" rx="6" fill="#ff3902" transform="rotate(-4 46 50)"/><rect x="46" y="63" width="34" height="13" rx="6" fill="#ff3902" transform="rotate(-2 46 69)"/></g></svg>
         <span class="xv-disp">Expadu</span>
     </a>
+    @unless (config('app.marketing_offline'))
     <nav class="xv-nav__links" aria-label="Main">
         <a class="xv-navlink" href="{{ $home }}#day">The day</a>
         <a class="xv-navlink" href="{{ $home }}#tools">The tools</a>
@@ -36,4 +37,5 @@
             <a class="xv-btn xv-btn--ink xv-btn--sm" href="#waitlistForm">Start free</a>
         @endauth
     </div>
+    @endunless
 </header>

@@ -8,6 +8,7 @@ use App\Http\Controllers\Marketing\SitemapController;
 use App\Http\Controllers\Marketing\ToolsController;
 use App\Http\Controllers\Marketing\WaitlistController;
 use App\Http\Controllers\SocialLoginController;
+use App\Http\Middleware\MarketingOffline;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -28,34 +29,37 @@ $marketingDomain = config('app.marketing_domain');
 // Server-rendered Blade, not Inertia: Google gets full HTML with zero
 // hydration, and the pages stay up even if the app bundle breaks.
 $marketingRoutes = function () {
-    Route::get('/', LandingController::class)->name('home');
-
+    // Always up, also while the rest is offline: the app's sign-up links to the policy.
     Route::view('impressum', 'marketing.impressum')->name('impressum');
     Route::view('datenschutz', 'marketing.datenschutz')->name('datenschutz');
 
-    // Free tools — client-side calculators, constants from the app's engines.
-    Route::get('tools', [ToolsController::class, 'index'])->name('tools.index');
-    Route::get('tools/deutschlandticket-break-even', [ToolsController::class, 'dticket'])->name('tools.dticket');
-    Route::get('tools/permanent-residency-timeline', [ToolsController::class, 'residency'])->name('tools.residency');
-    Route::get('tools/citizenship-quiz', [ToolsController::class, 'citizenship'])->name('tools.citizenship');
-    Route::get('tools/netto-brutto-calculator', [ToolsController::class, 'nettoBrutto'])->name('tools.netto');
+    Route::middleware(MarketingOffline::class)->group(function () {
+        Route::get('/', LandingController::class)->name('home');
 
-    // Blog — markdown guides derived from the sourced bureaucracy catalogue.
-    Route::get('blog', [BlogController::class, 'index'])->name('blog.index');
-    Route::get('blog/{slug}', [BlogController::class, 'show'])->name('blog.show');
+        // Free tools — client-side calculators, constants from the app's engines.
+        Route::get('tools', [ToolsController::class, 'index'])->name('tools.index');
+        Route::get('tools/deutschlandticket-break-even', [ToolsController::class, 'dticket'])->name('tools.dticket');
+        Route::get('tools/permanent-residency-timeline', [ToolsController::class, 'residency'])->name('tools.residency');
+        Route::get('tools/citizenship-quiz', [ToolsController::class, 'citizenship'])->name('tools.citizenship');
+        Route::get('tools/netto-brutto-calculator', [ToolsController::class, 'nettoBrutto'])->name('tools.netto');
 
-    Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
+        // Blog — markdown guides derived from the sourced bureaucracy catalogue.
+        Route::get('blog', [BlogController::class, 'index'])->name('blog.index');
+        Route::get('blog/{slug}', [BlogController::class, 'show'])->name('blog.show');
 
-    // City waitlist — double opt-in: store sends a signed confirmation link.
-    Route::post('waitlist', [WaitlistController::class, 'store'])
-        ->middleware('throttle:waitlist')->name('waitlist.store');
-    // The mail's link opens a page; its button confirms. Mail scanners open
-    // every link in a message, so a link that confirmed on opening was being
-    // confirmed by them.
-    Route::get('waitlist/confirm/{signup}', [WaitlistController::class, 'showConfirm'])
-        ->middleware('signed')->name('waitlist.confirm');
-    Route::post('waitlist/confirm/{signup}', [WaitlistController::class, 'confirm'])
-        ->middleware(['signed', 'throttle:waitlist'])->name('waitlist.confirm.store');
+        Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
+
+        // City waitlist — double opt-in: store sends a signed confirmation link.
+        Route::post('waitlist', [WaitlistController::class, 'store'])
+            ->middleware('throttle:waitlist')->name('waitlist.store');
+        // The mail's link opens a page; its button confirms. Mail scanners open
+        // every link in a message, so a link that confirmed on opening was being
+        // confirmed by them.
+        Route::get('waitlist/confirm/{signup}', [WaitlistController::class, 'showConfirm'])
+            ->middleware('signed')->name('waitlist.confirm');
+        Route::post('waitlist/confirm/{signup}', [WaitlistController::class, 'confirm'])
+            ->middleware(['signed', 'throttle:waitlist'])->name('waitlist.confirm.store');
+    });
 };
 
 // robots.txt answers on every host; what it allows depends on the host.

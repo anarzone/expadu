@@ -29,6 +29,7 @@
         <env name="DB_URL" value=""/>
         <env name="REBUILD_DATABASES" value="true"/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="MARKETING_OFFLINE" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PERF_SAMPLE_RATE" value="1"/>

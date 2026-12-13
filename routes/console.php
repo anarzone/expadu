@@ -69,7 +69,7 @@ Schedule::command('bureaucracy:erase-unguarded-dependents')->hourly()->withoutOv
 Schedule::command('bureaucracy:verify-sources --deploy')->timezone('Europe/Berlin')->dailyAt('05:15')->withoutOverlapping()->onOneServer()->runInBackground();
 // The marketing pages' hand-written links and phone numbers, checked against the live web;
 // a broken or moved link, or a number its sources no longer show, opens an escalation.
-Schedule::command('marketing:check-links')->timezone('Europe/Berlin')->dailyAt('05:40')->withoutOverlapping()->onOneServer()->runInBackground();
+Schedule::command('marketing:check-links')->timezone('Europe/Berlin')->dailyAt('05:40')->withoutOverlapping()->onOneServer()->runInBackground()->when(fn (): bool => ! config('app.marketing_offline'));
 
 // Events
 Schedule::command('events:scrape')->everyThirtyMinutes()->withoutOverlapping()->runInBackground();

@@ -59,7 +59,9 @@
     @yield('content')
 </div>
 <div class="xv">
-    @include('marketing.partials.waitlist', ['source' => trim($__env->yieldContent('waitlist_source', 'footer'))])
+    @unless (config('app.marketing_offline'))
+        @include('marketing.partials.waitlist', ['source' => trim($__env->yieldContent('waitlist_source', 'footer'))])
+    @endunless
     @include('marketing.partials.footer')
 </div>
 @else
